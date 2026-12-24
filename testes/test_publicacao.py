@@ -28,7 +28,7 @@ BIBLIOTECA = {
     'maplibre-gl.css': 'qQeYoZUwF3kOWQ9+G9Nf8QOopCY5cstHKQt4rfhvjCA=',
 }
 PUBLICO = {'index.html', 'estilo.css', 'app.js', 'mapa.js', 'filtros.js', 'icone.svg', 'previa.jpg', 'estados.json', 'dados/motos.json', 'dados/resumo.json', 'dados/verificacao.json',
-           'dados/brasil.json', 'dados/fontes.json', 'dados/BA.json', 'dados/ES.json', 'dados/MG.json', 'dados/MT.json', 'dados/RR.json', 'mapa/LICENSE.txt', 'marca/logo-box1200.webp', 'marca/archivo.woff2', 'marca/OFL.txt', 'municipios.js'} | {f'mapa/{n}' for n in BIBLIOTECA} | {f'{pasta}{uf}.json' for pasta in ('contornos/', 'dados/mun-') for uf in LUGARES}
+           'dados/brasil.json', 'dados/fontes.json', 'dados/zonas-SP.json', 'dados/BA.json', 'dados/ES.json', 'dados/MG.json', 'dados/MT.json', 'dados/RR.json', 'mapa/LICENSE.txt', 'marca/logo-box1200.webp', 'marca/archivo.woff2', 'marca/OFL.txt', 'municipios.js'} | {f'mapa/{n}' for n in BIBLIOTECA} | {f'{pasta}{uf}.json' for pasta in ('contornos/', 'dados/mun-') for uf in LUGARES}
 
 
 class Pagina(unittest.TestCase):
@@ -36,6 +36,14 @@ class Pagina(unittest.TestCase):
         for nome, esperado in BIBLIOTECA.items():
             with self.subTest(nome):
                 self.assertEqual(base64.b64encode(hashlib.sha256((SITE / 'mapa' / nome).read_bytes()).digest()).decode(), esperado)
+
+    def test_zonas_so_trazem_a_soma_de_quadrados_dentro_do_estado(self):
+        z = json.loads((SITE / 'dados/zonas-SP.json').read_text(encoding='utf-8'))
+        self.assertEqual(set(z), {'desde', 'ate', 'limite', 'noite', 'celulas'})
+        self.assertEqual(z['ate'], json.loads((SITE / 'dados/resumo.json').read_text(encoding='utf-8'))['mes_final'])
+        self.assertTrue(50 < len(z['celulas']) < 3000)
+        for y, x, n in z['celulas']:
+            self.assertTrue(-2540 <= y <= -1970 and -5320 <= x <= -4410 and n >= z['limite'] >= 5)
 
     def test_so_vai_ao_ar_o_que_esta_na_lista(self):
         achados = {p.relative_to(SITE).as_posix() for p in SITE.rglob('*') if p.is_file() and not p.name.startswith(('._', '.DS_Store'))}

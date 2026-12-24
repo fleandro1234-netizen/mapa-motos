@@ -25,7 +25,7 @@ import urllib.request
 import zoneinfo
 from pathlib import Path
 
-from robo import municipios
+from robo import municipios, zonas
 from robo.gerar import conferir_saida, montar, ultimo_mes_completo
 from robo.motos import extrair, sem_repetir
 from robo.planilha import ler
@@ -183,7 +183,7 @@ def conferir(novo, anterior, aceitar=False):
 def _versao_do_tratamento():
     """Muda quando a leitura, a tabela de cilindrada ou a lista de cidades muda: ai o dado e refeito mesmo sem planilha nova."""
     pasta = Path(__file__).parent
-    return hashlib.sha256(b''.join((pasta / n).read_bytes() for n in ('planilha.py', 'motos.py', 'gerar.py', 'municipios.py', 'cidades.json', 'lugares.json', 'frota-municipios.json'))).hexdigest()[:16]
+    return hashlib.sha256(b''.join((pasta / n).read_bytes() for n in ('planilha.py', 'motos.py', 'gerar.py', 'municipios.py', 'zonas.py', 'cidades.json', 'lugares.json', 'frota-municipios.json'))).hexdigest()[:16]
 
 
 def _tratar(caminho):
@@ -255,6 +255,7 @@ def _atualizar(raiz, hoje, base, indice, cache, aceitar, processos):
         'site/dados/motos.json': _json(pacote['motos'], separators=(',', ':')),
         'site/dados/resumo.json': _json(pacote['resumo'], indent=1),
         'site/dados/mun-SP.json': _json(por_municipio, separators=(',', ':')),
+        'site/dados/zonas-SP.json': _json(zonas.montar([m for motos in por_ano.values() for m in motos], pacote['resumo']['mes_final']), separators=(',', ':')),
         **verificacao,
         'robo/controle.json': _json(novo, indent=1),
     })

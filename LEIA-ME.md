@@ -6,6 +6,8 @@ Página: https://fleandro1234-netizen.github.io/mapa-motos/
 - Só motos, por cidade, modelo e cilindrada: São Paulo, Bahia, Espírito Santo, Mato Grosso e Roraima. Minas Gerais, sem modelo.
 - Por município, pela taxa sobre a frota: esses seis, só com motos, e Rio de Janeiro, Rio Grande do Sul, Mato Grosso do Sul e Acre, com veículos em geral.
 
+`site/dados/zonas-SP.json`: quadrados de cerca de 1 km em São Paulo com 60 roubos de moto ou mais no entorno de 3 km, em 24 meses. É o que o aplicativo lê para avisar na rota.
+
 Todo dia útil um robô confere as fontes públicas, refaz as contas e publica. Se algo não fecha, o dado anterior fica no ar; se uma fonte
 passa dez dias sem responder, a rodada termina vermelha. O robô descarta placa, boletim, dia e endereço na leitura, e nada disso entra aqui.
 

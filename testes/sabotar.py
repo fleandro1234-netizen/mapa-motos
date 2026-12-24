@@ -14,7 +14,15 @@ BR = PY + ['testes.test_brasil']
 JS = ['node', '--test', 'testes/filtros.test.js']
 MU = PY + ['testes.test_municipios']
 MJ = ['node', '--test', 'testes/municipios.test.js']
+ZO = PY + ['testes.test_zonas']
 CASOS = [
+    ('robo/zonas.py', "m.tipo == 'roubo' and ", "", ZO),
+    ('robo/zonas.py', "n >= LIMITE", "n > LIMITE", ZO),
+    ('robo/zonas.py', "_somar_meses(fim, -23)", "_somar_meses(fim, -24)", ZO),
+    ('robo/zonas.py', "<= f'{m.data:%Y-%m}' <= fim]", "<= f'{m.data:%Y-%m}']", ZO),
+    ('robo/zonas.py', "for m in roubos if m.periodo != 'sem']", "for m in roubos]", ZO),
+    ('robo/zonas.py', "('noite', 'madrugada')", "('noite',)", ZO),
+    ('robo/atualizar.py', "'zonas.py', 'cidades.json'", "'cidades.json'", PY + ['testes.test_robo']),
     ('robo/municipios.py', "perdidos += n * (c not in lugares)", "perdidos += 0", MU),
     ('robo/municipios.py', "if desde <= k[2] <= f'{hoje:%Y-%m}'", "if desde <= k[2]", MU),
     ('robo/gerar.py', "if m < f'{hoje:%Y-%m}')", "if m <= f'{hoje:%Y-%m}')", MU),

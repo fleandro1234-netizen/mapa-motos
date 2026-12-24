@@ -6,12 +6,14 @@ import http.server
 import io
 import json
 import os
+import shutil
 import tempfile
 import threading
 import unittest
 import unittest.mock
 from pathlib import Path
 
+from robo import atualizar
 from robo.atualizar import EnderecoRecusado, RodadaRecusada, alvos, conferir, medir, rodar
 from robo.motos import Moto
 from testes.planilha_falsa import COLUNAS, escrever, linha
@@ -193,7 +195,7 @@ class Rodada(unittest.TestCase):
 
     def test_primeira_rodada_grava_tudo(self):
         self.assertEqual(self.rodar(), 0)
-        self.assertEqual(sorted(self.foto()), ['robo/controle.json', 'site/dados/motos.json', 'site/dados/mun-SP.json', 'site/dados/resumo.json', 'site/dados/verificacao.json'])
+        self.assertEqual(sorted(self.foto()), ['robo/controle.json', 'site/dados/motos.json', 'site/dados/mun-SP.json', 'site/dados/resumo.json', 'site/dados/verificacao.json', 'site/dados/zonas-SP.json'])
         self.assertEqual(len(json.loads(self.foto()['site/dados/motos.json'])['mes']), 90)
 
     def test_sem_mudanca_nao_baixa_e_so_troca_a_data(self):
@@ -221,6 +223,14 @@ class Rodada(unittest.TestCase):
         self.assertEqual(self.rodar(), 0)
         self.assertEqual(len([b for b in self.servidor.baixados if b.endswith('.xlsx')]), 3)
         self.assertEqual(json.loads(controle.read_text(encoding='utf-8')), velho)
+
+    def test_mudar_a_conta_das_zonas_refaz_o_dado(self):
+        with tempfile.TemporaryDirectory() as d:
+            copia = Path(shutil.copytree(Path(atualizar.__file__).parent, Path(d, 'robo')))
+            with unittest.mock.patch.object(atualizar, '__file__', str(copia / 'atualizar.py')):
+                antes = atualizar._versao_do_tratamento()
+                (copia / 'zonas.py').write_text('LIMITE = 1', encoding='utf-8')
+                self.assertNotEqual(atualizar._versao_do_tratamento(), antes)
 
     def test_falhas_deixam_tudo_identico(self):
         self.rodar()
