@@ -1,0 +1,8 @@
+/dados/
+/estudo/
+.env
+.env.*
+.dev.vars
+._*
+.DS_Store
+__pycache__/

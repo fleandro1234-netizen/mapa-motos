@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; font-src 'self'; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#050505">
+<meta name="color-scheme" content="dark">
+<title>Mapa de roubo e furto de motos no Brasil</title>
+<meta name="description" content="Roubo e furto nos 27 estados e, onde o estado publica, só das motos, por cidade, modelo e cilindrada.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="Mapa de roubo e furto no Brasil">
+<meta property="og:description" content="Os 27 estados e, em seis deles, só as motos: por cidade e, onde o estado informa, por modelo e cilindrada.">
+<meta property="og:url" content="https://fleandro1234-netizen.github.io/mapa-motos/">
+<meta property="og:image" content="https://fleandro1234-netizen.github.io/mapa-motos/previa.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="mapa/maplibre-gl.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header>
+  <img src="marca/logo-box1200.webp" width="158" height="42" alt="BOX 1200 Concept">
+  <div>
+  <h1 id="titulo">Roubo e furto no Brasil</h1>
+  <p id="datas" class="suave">Carregando os dados</p>
+  </div>
+  <label id="onde">Lugar<select id="lugar"></select></label>
+</header>
+
+<section id="nota" aria-label="O que este mapa mostra">
+  <p id="nota-texto"></p>
+  <div id="atalhos"></div>
+</section>
+
+<form id="filtros" aria-label="Filtros" hidden>
+  <label>Ano<select name="ano"></select></label>
+  <label>Crime<select name="tipo"></select></label>
+  <label>Cidade<select name="cidade"></select></label>
+  <label>Marca<select name="marca"></select></label>
+  <label>Modelo<select name="modelo"></select></label>
+  <label>Período<select name="periodo"></select></label>
+  <fieldset>
+    <legend>Cilindrada</legend>
+    <label><input type="checkbox" name="faixas" value="ate300">até 300</label>
+    <label><input type="checkbox" name="faixas" value="301a400">301 a 400</label>
+    <label><input type="checkbox" name="faixas" value="media">401 a 700</label>
+    <label><input type="checkbox" name="faixas" value="alta">acima de 700</label>
+    <label><input type="checkbox" name="faixas" value="sem">não informada</label>
+  </fieldset>
+  <button type="reset">Limpar</button>
+</form>
+
+<p id="aviso" role="status" hidden></p>
+
+<main>
+  <section id="numeros" aria-label="Totais do filtro" aria-live="polite">
+    <div><span id="t-total">Veículos levados</span><strong id="n-total">...</strong><small id="n-quando"></small></div>
+    <div><span>Roubos</span><strong id="n-roubos">...</strong><small>com ameaça ou violência</small></div>
+    <div><span>Furtos</span><strong id="n-furtos">...</strong><small>sem contato com a vítima</small></div>
+    <div><span id="t-12">Últimos 12 meses</span><strong id="n-12">...</strong><small id="n-12-contra"></small></div>
+  </section>
+
+  <section id="bloco-mapa" aria-label="Mapa">
+    <div id="mapa"></div>
+    <div id="botoes">
+      <button id="ver3d" type="button" aria-pressed="false" disabled>Ver em 3D</button>
+      <button id="voltar" type="button" hidden>Voltar ao Brasil</button>
+    </div>
+    <div id="legenda">
+      <div class="escala"><span>menos</span><i></i><span>mais</span></div>
+      <p id="legenda-texto"></p>
+    </div>
+  </section>
+
+  <aside>
+    <section aria-labelledby="t-analise">
+      <h2 id="t-analise">Análise</h2>
+      <p id="analise-de" class="suave"></p>
+      <ul id="analise"></ul>
+    </section>
+  </aside>
+
+  <section aria-labelledby="t-cidades"><h2 id="t-cidades">Cidades com mais casos</h2><ol id="cidades" class="barras"></ol></section>
+  <section aria-labelledby="t-modelos"><h2 id="t-modelos">Modelos mais levados</h2><ol id="modelos" class="barras"></ol></section>
+
+  <section id="bloco-tabela" aria-labelledby="t-tabela">
+    <h2 id="t-tabela">Áreas do mapa em números</h2>
+    <p id="tabela-texto" class="suave"></p>
+    <table>
+      <thead><tr><th scope="col" id="t-coluna">Área</th><th scope="col">Roubos</th><th scope="col">Furtos</th><th scope="col">Total</th></tr></thead>
+      <tbody id="areas"></tbody>
+    </table>
+    <button id="mais" type="button" hidden>Mostrar mais</button>
+  </section>
+</main>
+
+<footer>
+  <p id="rodape"></p>
+  <p>Nas motos, contagem de 1 a 4 aparece como "menos de 5". Quando só roubo ou só furto é tão pequeno, os dois aparecem como "oculto". A cilindrada é lida no nome do modelo.</p>
+  <p>Brasil: base nacional do Ministério da Justiça e Segurança Pública (Sinesp VDE) e frota por município da Senatran. São Paulo: boletins da SSP-SP, com o local arredondado para um quadrado de cerca de 1 km. Bahia: painel de veículos da SSP-BA. Espírito Santo: dados.es.gov.br. Minas Gerais: Observatório de Segurança Pública. Mato Grosso: geoportal da SESP-MT. Roraima: Polícia Civil. As contas e as leituras são desta página, não dos órgãos.</p>
+  <p>Mapa: MapLibre, OpenFreeMap, OpenMapTiles e OpenStreetMap. Contornos e centro dos municípios: IBGE. Projetos abertos que serviram de base: trajeto-seguro-sp (JH-2002) e mapa-roubo-veiculos-sp (moraesvictor), licença MIT.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

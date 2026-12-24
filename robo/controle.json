@@ -1,0 +1,36 @@
+{
+ "tratamento": "806dc0992a7fab6a",
+ "anos": {
+  "2024": {
+   "versao": "\"1dcfe85d4648e19\"",
+   "motos": 39050,
+   "grandes": 4818,
+   "com_local": 30661,
+   "com_data": 39050,
+   "mes_local": 75,
+   "mes_leitura": 96,
+   "ate": "2024-12"
+  },
+  "2025": {
+   "versao": "\"1dcfe84803df80d\"",
+   "motos": 34733,
+   "grandes": 4114,
+   "com_local": 27042,
+   "com_data": 34733,
+   "mes_local": 74,
+   "mes_leitura": 95,
+   "ate": "2025-12"
+  },
+  "2026": {
+   "versao": "\"1dd7da8b83d9147\"",
+   "motos": 25141,
+   "grandes": 2980,
+   "com_local": 21110,
+   "com_data": 25141,
+   "mes_local": 69,
+   "mes_leitura": 97,
+   "ate": "2026-10"
+  }
+ },
+ "sem_leitura": 2221
+}

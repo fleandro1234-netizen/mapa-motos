@@ -1,0 +1,13 @@
+# Mapa de roubo e furto no Brasil
+
+Página: https://fleandro1234-netizen.github.io/mapa-motos/
+
+- Os 27 estados, pela taxa de roubo e furto de veículos por 10 mil da frota.
+- Só motos, por cidade, modelo e cilindrada: São Paulo, Bahia, Espírito Santo, Mato Grosso e Roraima. Minas Gerais, sem modelo.
+
+Toda segunda-feira um robô confere as fontes públicas, refaz as contas e publica. Se algo não fecha, o dado anterior fica no ar e a
+rodada termina vermelha. O robô descarta placa, boletim, dia e endereço na leitura, e nada disso entra aqui.
+
+Abrir neste computador: `python3 servir.py --abrir`. Testes: `python3 -m unittest discover -s testes -t .` e `node --test testes/*.test.js`.
+
+Fontes e licenças: [CREDITOS.md](CREDITOS.md).

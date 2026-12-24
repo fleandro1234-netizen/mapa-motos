@@ -1,0 +1,116 @@
+"""O que vai ao ar: biblioteca conferida, cabecalhos de seguranca, nada embutido na pagina, robo com permissao minima."""
+import base64
+import functools
+import hashlib
+import http.server
+import json
+import re
+import threading
+import unittest
+import urllib.request
+from pathlib import Path
+
+import servir
+from robo.biblioteca import falhas, versao
+from robo.motos import dado_pessoal
+
+RAIZ = Path(__file__).resolve().parent.parent
+SITE = RAIZ / 'site'
+# SHA-256 publicado pelo jsDelivr para maplibre-gl@6.21.0
+BIBLIOTECA = {
+    'maplibre-gl.mjs': 'TirmS4ldPngw+vtQsXo+9KEczWSOXdzHw11iY6TkuPE=',
+    'maplibre-gl-worker.mjs': 'yo+GIOc8z7t2FiTJpUdzYwx+LP9s4dLbUoOagBqt26g=',
+    'maplibre-gl.css': 'qQeYoZUwF3kOWQ9+G9Nf8QOopCY5cstHKQt4rfhvjCA=',
+}
+PUBLICO = {'index.html', 'estilo.css', 'app.js', 'mapa.js', 'filtros.js', 'icone.svg', 'previa.jpg', 'estados.json', 'dados/motos.json', 'dados/resumo.json', 'dados/verificacao.json',
+           'dados/brasil.json', 'dados/fontes.json', 'dados/BA.json', 'dados/ES.json', 'dados/MG.json', 'dados/MT.json', 'dados/RR.json', 'mapa/LICENSE.txt', 'marca/logo-box1200.webp', 'marca/archivo.woff2', 'marca/OFL.txt'} | {f'mapa/{n}' for n in BIBLIOTECA}
+
+
+class Pagina(unittest.TestCase):
+    def test_biblioteca_igual_a_publicada(self):
+        for nome, esperado in BIBLIOTECA.items():
+            with self.subTest(nome):
+                self.assertEqual(base64.b64encode(hashlib.sha256((SITE / 'mapa' / nome).read_bytes()).digest()).decode(), esperado)
+
+    def test_so_vai_ao_ar_o_que_esta_na_lista(self):
+        achados = {p.relative_to(SITE).as_posix() for p in SITE.rglob('*') if p.is_file() and not p.name.startswith(('._', '.DS_Store'))}
+        self.assertEqual(achados, PUBLICO)
+
+    def test_nenhum_dado_com_cara_de_placa_ou_documento(self):
+        def textos(v):
+            if isinstance(v, str):
+                yield v
+            for w in v.values() if isinstance(v, dict) else v if isinstance(v, list) else ():
+                yield from textos(w)
+        for caminho in (SITE / 'dados').glob('[!.]*.json'):
+            suspeitos = [t for t in textos(json.loads(caminho.read_text(encoding='utf-8'))) if dado_pessoal(t)]
+            self.assertEqual(len(suspeitos), 0, caminho.name)  # so a quantidade: o texto nao vai para o registro publico
+
+    def test_nada_embutido_na_pagina(self):
+        html = (SITE / 'index.html').read_text(encoding='utf-8')
+        self.assertNotRegex(html, r'<style|\sstyle=|\son\w+=|javascript:')
+        self.assertEqual(re.findall(r'<script[^>]*>([^<]*)</script>', html), [''])
+        self.assertNotRegex(html, r'(src|href)="(https?:)?//')
+        for nome in ('app.js', 'mapa.js', 'filtros.js'):
+            self.assertNotRegex((SITE / nome).read_text(encoding='utf-8'), r'innerHTML|outerHTML|insertAdjacentHTML|setHTML|document\.write|\beval\(|new Function')
+
+
+class Protecoes(unittest.TestCase):
+    """O GitHub Pages nao aceita cabecalho proprio: a regra de seguranca vai dentro da pagina, antes de tudo o que ela carrega."""
+
+    def test_regra_na_pagina(self):
+        html = (SITE / 'index.html').read_text(encoding='utf-8')
+        regra = re.search(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)">', html)
+        self.assertLess(regra.start(), re.search(r'<(link|script|img)\b', html).start())
+        csp = dict(p.strip().split(' ', 1) for p in regra[1].split(';'))
+        self.assertEqual((csp['default-src'], csp['script-src'], csp['style-src'], csp['worker-src'], csp['font-src']), ("'none'", "'self'", "'self'", "'self'", "'self'"))
+        self.assertEqual(csp['connect-src'], "'self' https://tiles.openfreemap.org")
+        self.assertEqual((csp['base-uri'], csp['form-action']), ("'none'",) * 2)
+        self.assertIn('<meta name="referrer" content="no-referrer">', html)
+        self.assertIn('<meta name="robots" content="noindex">', html)
+
+    def test_servidor_daqui_entrega_os_modulos(self):
+        servidor = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(servir.Pagina, directory=str(SITE)))
+        threading.Thread(target=servidor.serve_forever, args=(0.01,), daemon=True).start()
+        self.addCleanup(servidor.server_close)
+        self.addCleanup(servidor.shutdown)
+        with urllib.request.urlopen(f'http://127.0.0.1:{servidor.server_port}/mapa/maplibre-gl-worker.mjs') as r:
+            r.read()
+            self.assertEqual((r.headers.get_all('Content-Type'), r.headers['Cache-Control']), (['text/javascript'], 'no-cache'))
+
+
+class Robo(unittest.TestCase):
+    texto = (RAIZ / '.github/workflows/atualizar.yml').read_text(encoding='utf-8')
+
+    def test_acoes_fixadas_por_codigo(self):
+        usos = re.findall(r'uses:\s*(\S+)', self.texto)
+        self.assertTrue(usos)
+        for uso in usos:
+            self.assertRegex(uso, r'^actions/[a-z-]+@[0-9a-f]{40}$')
+
+    def test_permissao_minima_e_limites(self):
+        self.assertRegex(self.texto, r'(?m)^permissions: \{\}$')
+        trabalhos = dict(zip(*[iter(re.split(r'(?m)^  (\w+):\n', self.texto.split('\njobs:\n')[1])[1:])] * 2))
+        escreve = {nome: re.findall(r'(?m)^      (\w[\w-]*): write$', corpo) for nome, corpo in trabalhos.items()}
+        self.assertEqual(escreve, {'atualizar': ['contents'], 'publicar': ['pages', 'id-token'], 'avisar': []})
+        self.assertEqual(self.texto.count('timeout-minutes:'), len(trabalhos))
+        self.assertIn('cancel-in-progress: false', self.texto)
+        self.assertNotIn('secrets.', self.texto)
+        self.assertNotRegex(self.texto, r'pull_request|run:[^\n]*\$\{\{')
+
+    def test_ordem_dos_passos(self):
+        ordem = ['unittest discover', 'robo.atualizar', 'robo.brasil', 'python3 -m unittest testes.test_publicacao', 'git add site/dados robo/controle.json robo/controle-brasil.json', 'git -c user.name', 'git push', 'upload-pages-artifact@',
+                 'deploy-pages@', 'robo.biblioteca', 'test "$FALHOU" = nao']
+        self.assertEqual(sorted(ordem, key=self.texto.index), ordem)
+
+    def test_fonte_fora_do_ar_nao_tira_o_mapa_do_ar_mas_avisa(self):
+        self.assertEqual(self.texto.count('continue-on-error: true'), 2)
+        self.assertIn('if [ "$SP$BRASIL" = successsuccess ]', self.texto)
+
+    def test_versao_da_biblioteca(self):
+        self.assertEqual(versao(), '6.21.0')
+        self.assertEqual((falhas({}), falhas({'vulns': [{'id': 'GHSA-inventada'}]})), ([], ['GHSA-inventada']))
+
+
+if __name__ == '__main__':
+    unittest.main()
