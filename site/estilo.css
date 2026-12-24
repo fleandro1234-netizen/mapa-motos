@@ -3,19 +3,19 @@
 :root {
   color-scheme: dark;
   --tinta: #f8f8f8; --suave: #b8b8b8; --linha: #2a2a2a; --fundo: #050505; --papel: #111; --campo: #1a1a1a; --borda: #6b6b6b; --ouro: #d9a441;
-  font: 16px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--tinta); background: var(--fundo);
+  font: 100%/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--tinta); background: var(--fundo);
   -webkit-font-smoothing: antialiased;
 }
 ::selection { background: var(--ouro); color: #000; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0 auto; max-width: 1440px; padding: 20px 24px 40px; }
+body { margin: 0 auto; max-width: 1440px; padding: 20px 24px 40px; container: pagina / inline-size; overflow-wrap: break-word; }
 h1, h2, #numeros strong { font-family: Archivo, system-ui, sans-serif; font-stretch: 122%; font-weight: 800; letter-spacing: -.01em; }
-h1 { font-size: clamp(1.3rem, 1rem + 1.3vw, 1.85rem); line-height: 1.1; margin: 0 0 6px; text-wrap: balance; }
+h1 { font-size: min(clamp(1.3rem, 1rem + 1.3vw, 1.85rem), 11.5vw); line-height: 1.1; margin: 0 0 6px; text-wrap: balance; }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; }
 header img { display: block; width: 158px; height: 42px; }
-header > div { flex: 1 1 320px; }
-#onde { display: grid; gap: 3px; font-size: .8125rem; color: var(--suave); flex: 0 1 260px; }
+header > div { flex: 1 1 20rem; }
+#onde { display: grid; gap: 3px; font-size: .8125rem; color: var(--suave); flex: 0 1 16.25rem; }
 #onde select { border-color: var(--ouro); font-weight: 600; }
 #nota { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 16px; padding: 10px 14px; background: var(--papel); border: 1px solid var(--linha); border-left: 3px solid var(--ouro); border-radius: 10px; }
 #nota-texto { font-size: .9375rem; }
@@ -29,11 +29,11 @@ p { margin: 0; }
 
 #filtros { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: end; margin: 18px 0 14px; }
 #filtros > label { display: grid; gap: 3px; font-size: .8125rem; color: var(--suave); }
-#procura { display: flex; gap: 10px 12px; align-items: end; margin: 18px 0 14px; max-width: 560px; }
+#procura { display: flex; gap: 10px 12px; align-items: end; margin: 18px 0 14px; max-width: 35rem; }
 #procura label { flex: 1; display: grid; gap: 3px; font-size: .8125rem; color: var(--suave); }
 #procura[hidden] { display: none; }
 select, button, input[type=search] { font: inherit; font-size: 1rem; color: var(--tinta); background: var(--campo); border: 1px solid var(--borda); border-radius: 10px; min-height: 44px; padding: 0 12px; }
-#filtros > label { flex: 1 1 150px; }
+#filtros > label { flex: 1 1 9.375rem; }
 select, input[type=search] { width: 100%; text-overflow: ellipsis; }
 input[type=search]::placeholder { color: #9a9a9a; }
 select:disabled, button:disabled { color: #8a8a8a; background: var(--papel); border-color: var(--linha); }
@@ -49,7 +49,7 @@ input[type=checkbox] { position: absolute; inset: 0; width: 100%; height: 100%; 
 
 #aviso { background: #2c2312; border: 1px solid var(--ouro); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; }
 
-main { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(300px, 360px); }
+main { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(18.75rem, 22.5rem); }
 main > section, aside { background: var(--papel); border: 1px solid var(--linha); border-radius: 12px; padding: 16px 18px; min-width: 0; }
 #numeros { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; padding: 14px 0; }
 #numeros > div { display: grid; padding: 0 18px; border-left: 1px solid var(--linha); align-content: start; }
@@ -63,12 +63,14 @@ main > section, aside { background: var(--papel); border: 1px solid var(--linha)
 #botoes { position: absolute; top: 12px; left: 12px; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; max-width: calc(100% - 80px); }
 #botoes button { background: var(--fundo); }
 #botoes #ver3d[aria-pressed=true] { background: var(--ouro); border-color: var(--ouro); color: #000; }
-#legenda { position: absolute; left: 12px; bottom: 12px; z-index: 2; background: #050505e6; border: 1px solid var(--linha); border-radius: 10px; padding: 8px 12px; font-size: .8125rem; max-width: min(300px, calc(100% - 72px)); pointer-events: none; }
+#legenda { position: absolute; left: 12px; bottom: 12px; z-index: 2; background: #050505e6; border: 1px solid var(--linha); border-radius: 10px; padding: 8px 12px; font-size: .8125rem; max-width: min(18.75rem, calc(100% - 72px)); pointer-events: none; }
 .escala { display: flex; align-items: center; gap: 8px; }
 .escala i { flex: 1; min-width: 70px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #6e511d, #9a7228, #d9a441, #f0cb80, #fff1cf); }
-#mapa .maplibregl-popup-content { font: 14px/1.4 Inter, system-ui, sans-serif; background: var(--fundo); border: 1px solid var(--borda); border-radius: 10px; padding: 10px 14px; color: var(--tinta); }
+#mapa .maplibregl-popup-content { font: .875rem/1.4 Inter, system-ui, sans-serif; background: var(--fundo); border: 1px solid var(--borda); border-radius: 10px; padding: 10px 14px; color: var(--tinta); }
 #mapa .maplibregl-popup-content strong { display: block; font-size: 1.125rem; color: var(--ouro); }
 #mapa .maplibregl-popup-tip { display: none; }
+#ficha { display: none; }
+#ficha strong { display: block; font-size: 1.25rem; color: var(--ouro); }
 #mapa .maplibregl-ctrl-group { background: var(--fundo); border: 1px solid var(--linha); box-shadow: none; }
 #mapa .maplibregl-ctrl-group button { width: 44px; height: 44px; min-height: 0; background-color: transparent; }
 #mapa .maplibregl-ctrl-group button + button { border-top: 1px solid var(--linha); }
@@ -98,13 +100,14 @@ td button { all: unset; cursor: pointer; color: var(--ouro); text-decoration: un
 td button:disabled { all: unset; display: block; padding: 4px 0; }
 td button:focus-visible { outline: 2px solid var(--ouro); outline-offset: 2px; }
 td small { display: block; font-size: .75rem; }
-footer { margin-top: 20px; display: grid; gap: 6px; max-width: 90ch; }
+footer { margin-top: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; max-width: 90ch; }
 
-@media (max-width: 1080px) {
+/* Larguras em letras (em), nao em pontos: a disposicao muda tambem quando a pessoa aumenta a letra. */
+@media (max-width: 67.5em) {
   main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   aside, #bloco-mapa, #bloco-tabela { grid-column: 1 / -1; }
 }
-@media (max-width: 640px) {
+@media (max-width: 40em) {
   body { padding: 14px 14px 32px; }
   #onde { flex: 1 1 100%; }
   main { grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -115,4 +118,48 @@ footer { margin-top: 20px; display: grid; gap: 6px; max-width: 90ch; }
   #numeros { grid-template-columns: 1fr 1fr; row-gap: 14px; }
   #numeros > div:nth-child(odd) { border-left: 0; }
   #bloco-mapa { min-height: 62vh; }
+}
+/* Letra grande, ou zoom, em tela estreita: uma coluna so, nada por cima do mapa, e cada linha da tabela vira um bloco.
+   Vale tambem para a letra normal ate 332 px de tela: e o iPhone com o zoom de tela ligado. */
+@container pagina (max-width: 19em) {
+  #filtros, #numeros { grid-template-columns: minmax(0, 1fr); }
+  #procura { flex-direction: column; align-items: stretch; }
+  #numeros { row-gap: 12px; }
+  #numeros > div { border-left: 0; grid-template-columns: minmax(0, 1fr); }
+  #numeros > div + div { border-top: 1px solid var(--linha); padding-top: 12px; }
+  #bloco-mapa { min-height: 0; padding-bottom: 12px; }
+  #mapa { position: relative; height: 62vh; }
+  #botoes, #legenda, #ficha { position: static; display: block; max-width: none; margin: 12px 12px 0; }
+  #botoes { display: flex; }
+  #mapa .maplibregl-popup { display: none; }
+  .escala { flex-wrap: wrap; justify-content: space-between; }
+  .escala i { order: -1; flex: 1 0 100%; }
+  .barras li { grid-template-columns: minmax(0, 1fr); }
+  table, tbody { display: block; }
+  thead { display: none; }
+  tr { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 10px 0; border-bottom: 1px solid var(--linha); }
+  td { flex: 1 1 26%; padding: 0; border: 0; text-align: left; }
+  td:first-child { flex-basis: 100%; }
+  td:nth-child(n + 2)::before { display: block; color: var(--suave); content: "Roubos"; }
+  td:nth-child(3)::before { content: "Furtos"; }
+  td:nth-child(4)::before { content: "Total"; }
+}
+/* Celular deitado com letra grande: o mapa fica baixo, e o que ficava por cima dele vai para baixo. */
+@media (max-width: 40em) and (max-height: 20em) {
+  #bloco-mapa { min-height: 0; padding-bottom: 12px; }
+  #mapa { position: relative; height: 62vh; }
+  #botoes, #legenda, #ficha { position: static; display: block; max-width: none; margin: 12px 12px 0; }
+  #botoes { display: flex; }
+  #mapa .maplibregl-popup { display: none; }
+}
+/* Zoom de 250% ou 300% no celular: as margens cedem o lugar para o texto. */
+@media (max-width: 12em) {
+  body { padding: 10px 8px 24px; }
+  header img { max-width: 100%; height: auto; }
+  main > section, aside, #nota { padding: 12px 8px; }
+  #numeros > div { padding: 0 8px; }
+  #botoes, #legenda, #ficha { margin: 8px 0 0; padding-inline: 8px; }
+  select, button, input[type=search], #atalhos button, fieldset label { padding: 0 8px; }
+  #numeros strong { font-size: min(1.2rem, 14vw); }
+  h2 { font-size: min(1rem, 10.5vw); }
 }

@@ -185,7 +185,19 @@ export async function criarMapa({ lugar, botao3d, legenda, estados, aoMudarEscal
     escreverLegenda();
   }
 
-  const popup = new gl.Popup({ closeButton: false, closeOnClick: false, maxWidth: '240px' });
+  const popup = new gl.Popup({ closeButton: false, closeOnClick: false, maxWidth: 'min(15rem, 80vw)' });
+  // Com letra grande ou zoom o balao nao cabe no mapa: o estilo o esconde e mostra o mesmo texto neste bloco, logo abaixo.
+  const ficha = document.createElement('div');
+  ficha.id = 'ficha';
+  ficha.setAttribute('role', 'status');
+  lugar.after(ficha);
+  popup.on('close', () => ficha.replaceChildren());
+  /** Rola a pagina ate o texto caber na tela, com o tanto de mapa que der. Texto maior que a tela comeca pelo nome. */
+  function mostrarFicha(topo) {
+    const f = ficha.getBoundingClientRect();
+    if (!f.height) return; // o balao coube no mapa
+    scrollTo({ top: scrollY + Math.min(f.top, Math.max(topo, f.bottom - innerHeight)), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
   let alvo = null;
   function soltar() {
     if (alvo) m.setFeatureState(alvo, { alvo: false });
@@ -199,6 +211,14 @@ export async function criarMapa({ lugar, botao3d, legenda, estados, aoMudarEscal
     titulo.textContent = forte;
     caixa.append(titulo, linhas[0], ...linhas.slice(1).flatMap((t) => [document.createElement('br'), t]));
     popup.setDOMContent(caixa).addTo(m);
+    ficha.replaceChildren(...caixa.cloneNode(true).childNodes);
+  }
+  /** Desce o mapa o tanto que falta para nenhum botao ficar por cima do nome do lugar. */
+  function descobrir() {
+    const b = popup.getElement().getBoundingClientRect();
+    if (!b.height) return; // escondido: o texto esta na ficha
+    const tapa = [...botao3d.parentElement.children].map((x) => x.getBoundingClientRect()).filter((x) => x.height && x.left < b.right && x.right > b.left && x.bottom > b.top);
+    if (tapa.length) m.panBy([0, b.top - 8 - Math.max(...tapa.map((x) => x.bottom))], { duration: 300 });
   }
   function apontar(e) {
     const camadas = municipal ? [em3d ? 'mun-coluna' : 'mun', 'sem-mun'] : [noBrasil ? (em3d ? 'estado-coluna' : 'estado') : `${em3d ? 'coluna' : 'toque'}-${fonteAtual()}`];
@@ -217,6 +237,7 @@ export async function criarMapa({ lugar, botao3d, legenda, estados, aoMudarEscal
       else dizer(`${rotulo(p.n)} motos`, p.cidade, ...(p.crimes ? [p.crimes] : []));
     }
     popup.setLngLat(e.lngLat);
+    if (e.type === 'click') mostrarFicha(0);
   }
   m.on('mousemove', apontar);
   m.on('click', apontar);
@@ -304,8 +325,10 @@ export async function criarMapa({ lugar, botao3d, legenda, estados, aoMudarEscal
       soltar();
       m.setFilter('mun-escolhido', ['==', ['get', 'c'], p.c]);
       const [[o, s], [l, n]] = limites(geometry);
-      m.fitBounds([[o, s], [l, n]], { ...camera(), padding: 110, maxZoom: 10, duration: 900 });
-      m.once('moveend', () => { dizer(municipal?.uf ? p.nome : `${p.nome} (${p.uf})`, ...p.texto.split('\n')); popup.setLngLat([(o + l) / 2, (s + n) / 2]); });
+      const { clientWidth, clientHeight } = m.getContainer();
+      const padding = Math.min(110, clientWidth * 0.35, clientHeight * 0.35); // com zoom na pagina o mapa fica estreito, e folga maior que ele nao enquadra nada
+      m.fitBounds([[o, s], [l, n]], { ...camera(), padding, maxZoom: 10, duration: 900 });
+      m.once('moveend', () => { dizer(municipal?.uf ? p.nome : `${p.nome} (${p.uf})`, ...p.texto.split('\n')); popup.setLngLat([(o + l) / 2, (s + n) / 2]); descobrir(); mostrarFicha(lugar.getBoundingClientRect().top); });
     },
     mostrar({ calor, dez, dois }) {
       soltar();
