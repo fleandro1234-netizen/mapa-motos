@@ -16,7 +16,7 @@ _AQUI = Path(__file__).parent
 LUGARES = json.loads((_AQUI / 'lugares.json').read_text(encoding='utf-8'))
 FROTA = json.loads((_AQUI / 'frota-municipios.json').read_text(encoding='utf-8'))  # Senatran; {uf: {codigo: [veiculos, motos]}}
 NOMES = json.loads((_AQUI / 'frota.json').read_text(encoding='utf-8'))['nomes']
-DESDE = {'RJ': '2014-01', 'RS': '2024-01', 'MS': '2018-01', 'AC': '2019-01'}
+DESDE = {'RJ': '2014-01', 'RS': '2023-11', 'MS': '2018-01', 'AC': '2019-01'}
 FORA_DA_LISTA = 0.01
 MES_CHEIO = 0.7  # do normal do estado: abaixo disso o mes ainda esta chegando
 _POR_NOME = {uf: {_chave_cidade(nome): codigo for codigo, (nome, _, _) in lugares.items()} for uf, lugares in LUGARES.items()}
