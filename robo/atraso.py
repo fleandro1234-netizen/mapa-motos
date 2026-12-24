@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-from robo.brasil import FONTES
+from robo.brasil import automaticas
 
 LIMITE = 10  # dias; a pagina avisa quem a abre a partir de 15
 
@@ -16,7 +16,7 @@ def atrasadas(raiz, hoje):
     """{fonte: ultima conferencia}, so das paradas."""
     ler = lambda nome: json.loads(Path(raiz, 'site/dados', nome).read_text(encoding='utf-8'))
     fontes = ler('fontes.json')
-    datas = {'SP': ler('verificacao.json')['verificado_em'], **{uf: fontes.get(uf, 'nunca') for uf in FONTES}}
+    datas = {'SP': ler('verificacao.json')['verificado_em'], **{uf: fontes.get(uf, 'nunca') for uf in automaticas()}}
     return {uf: d for uf, d in datas.items() if d == 'nunca' or (hoje - datetime.date.fromisoformat(d)).days > LIMITE}
 
 

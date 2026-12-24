@@ -87,6 +87,8 @@ CASOS = [
     ('robo/brasil.py', 'raise DownloadCortado(f\'no lugar', 'raise ValueError(f\'no lugar', BR),
     ('robo/brasil.py', "('brasil.py', ", '(', BR),
     ('.github/workflows/atualizar.yml', '          ref: main', '          ref: outro', PY + ['testes.test_publicacao']),
+    ('robo/brasil.py', "A_MAO = {'MT'}", 'A_MAO = set()', PY + ['testes.test_publicacao']),
+    ('robo/brasil.py', 'if uf not in A_MAO', '', PY + ['testes.test_publicacao']),
     ('robo/atraso.py', '> LIMITE', '> 9 * LIMITE', PY + ['testes.test_publicacao']),
     ('robo/atraso.py', '> LIMITE', '>= LIMITE', PY + ['testes.test_publicacao']),
     ('robo/atraso.py', "d == 'nunca' or ", "d != 'nunca' and ", PY + ['testes.test_publicacao']),

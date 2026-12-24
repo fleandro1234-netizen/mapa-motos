@@ -10,6 +10,7 @@ const NOMES = {
 const TODOS = { ano: 'Todos', tipo: 'Roubo e furto', cidade: 'Todas', marca: 'Todas', modelo: 'Todos', periodo: 'Todos' };
 const LINHAS = 8;
 const COM_MOTOS = ['SP', 'BA', 'ES', 'MG', 'MT', 'RR']; // os estados que publicam as motos separadas
+const A_MAO = ['MT']; // o site do estado nao responde ao robo
 
 let brasil, porTaxa, nomes, conferido; // valem para a pagina toda
 let lugar = ''; // sigla do estado, ou vazio para o Brasil
@@ -200,8 +201,9 @@ function cabecalho() {
   const ate = motos ? resumo.fato_mais_recente ?? resumo.mes_final : brasil.mes_final;
   const quando = ate.length > 7 ? data(ate) : mesCurto(ate);
   const visto = conferido[motos ? lugar : 'BR'];
-  $('datas').textContent = `Dados até ${quando}. Fonte conferida em ${data(visto)}.`;
-  if (Date.now() - Date.parse(visto) > 15 * 864e5) $('datas').textContent += ' Atenção: a atualização automática está atrasada.';
+  const aMao = A_MAO.includes(lugar);
+  $('datas').textContent = `Dados até ${quando}. Fonte conferida${aMao ? ' à mão' : ''} em ${data(visto)}.`;
+  if (!aMao && Date.now() - Date.parse(visto) > 15 * 864e5) $('datas').textContent += ' Atenção: a atualização automática está atrasada.';
   else if (Date.now() - Date.parse(ate) > 130 * 864e5) $('datas').textContent += ` A fonte não publica fatos novos desde ${quando}.`;
 
   $('analise-de').textContent = motos ? (motos.n ? 'Motos de todas as cilindradas, sem os filtros da página.' : 'Acima de 400 cc, sem os filtros da página.') : 'Veículos em geral, não só motos.';

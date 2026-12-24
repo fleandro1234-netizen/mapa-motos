@@ -15,7 +15,7 @@ from pathlib import Path
 import servir
 from robo.atraso import atrasadas
 from robo.biblioteca import falhas, versao
-from robo.brasil import FONTES
+from robo.brasil import A_MAO, FONTES, automaticas
 from robo.motos import dado_pessoal
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -129,6 +129,14 @@ class Robo(unittest.TestCase):
             del datas['RR']
             grava('2026-12-24', datas)
             self.assertEqual(atrasadas(d, hoje), {'RR': 'nunca'})
+            grava('2026-12-24', {**datas, 'RR': '2026-12-24', 'MT': '2026-01-01'})
+            self.assertEqual(atrasadas(d, hoje), {})  # conferida a mao: nao e do robo
+
+    def test_fonte_que_recusa_o_github_fica_fora_do_robo_e_a_pagina_diz(self):
+        self.assertIn('python3 -m robo.brasil --automatica', self.texto)
+        self.assertEqual(automaticas().keys(), FONTES.keys() - A_MAO)
+        na_pagina = re.search(r"const A_MAO = \[(.*?)\]", (SITE / 'app.js').read_text(encoding='utf-8'))[1]
+        self.assertEqual(set(re.findall(r'\w+', na_pagina)), A_MAO)
 
     def test_versao_da_biblioteca(self):
         self.assertEqual(versao(), '6.21.0')

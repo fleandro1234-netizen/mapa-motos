@@ -15,7 +15,7 @@ on:
       aceitar_fonte:
         description: "Outra fonte com a variação já conferida (BR é a base nacional)"
         type: choice
-        options: ['nenhuma', 'BR', 'BA', 'ES', 'MG', 'MT', 'RR']
+        options: ['nenhuma', 'BR', 'BA', 'ES', 'MG', 'RR']
         default: 'nenhuma'
 
 permissions: {}
@@ -47,7 +47,7 @@ jobs:
         timeout-minutes: 12
         env:
           ACEITAR: ${{ inputs.aceitar_fonte }}
-        run: python3 -m robo.brasil --aceitar "${ACEITAR:-nenhuma}"
+        run: python3 -m robo.brasil --automatica --aceitar "${ACEITAR:-nenhuma}"
       - name: Testes de novo, com o dado novo
         run: |
           python3 -m unittest testes.test_publicacao

@@ -222,6 +222,11 @@ def ler_resposta(ds, limite):
 
 
 FONTES = {'BR': Nacional, 'BA': Bahia, 'ES': EspiritoSanto, 'MG': Minas, 'MT': MatoGrosso, 'RR': Roraima}
+A_MAO = {'MT'}  # o site devolve uma pagina no lugar do dado quando quem pede e o GitHub: roda so neste computador. O dado de la parou em 2024
+
+
+def automaticas():
+    return {uf: f for uf, f in FONTES.items() if uf not in A_MAO}
 
 
 # ---------------------------------------------------------------- travas
@@ -294,9 +299,10 @@ def rodar(raiz, hoje, fontes=FONTES, cache=None, aceitar=()):
 def main():
     p = argparse.ArgumentParser(description='Atualiza a base nacional e os estados do mapa')
     p.add_argument('--cache', help='pasta com os arquivos já baixados (dados)')
+    p.add_argument('--automatica', action='store_true', help='só as fontes que respondem ao GitHub')
     p.add_argument('--aceitar', nargs='*', default=(), choices=[*FONTES, 'nenhuma'], help='fontes com a variação já conferida')
     a = p.parse_args()
-    return rodar(Path(__file__).resolve().parent.parent, datetime.datetime.now(zoneinfo.ZoneInfo('America/Sao_Paulo')).date(), cache=a.cache, aceitar=a.aceitar)
+    return rodar(Path(__file__).resolve().parent.parent, datetime.datetime.now(zoneinfo.ZoneInfo('America/Sao_Paulo')).date(), automaticas() if a.automatica else FONTES, cache=a.cache, aceitar=a.aceitar)
 
 
 if __name__ == '__main__':
