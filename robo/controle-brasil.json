@@ -1,21 +1,21 @@
 {
  "BR": {
   "versao": "24388665 26645330 24876483",
-  "tratamento": "1e8675af74bb16bd",
+  "tratamento": "4f4212df38a79279",
   "total": 578922,
   "ate": "2026-11",
   "sem": 0
  },
  "BA": {
   "versao": "2026-12-15T15:01:23.303",
-  "tratamento": "1e8675af74bb16bd",
+  "tratamento": "4f4212df38a79279",
   "total": 49032,
   "ate": "2026-11",
   "sem": 10
  },
  "MG": {
   "versao": "https://github.com/Observatorio-de-Seguranca-Publica/dados_abertos_sosp/releases/download/v2026.10/Veiculos.-.Roubo.-.Jan.2015.a.Nov.2026.csv 2026-12-16T02:52:37Z https://github.com/Observatorio-de-Seguranca-Publica/dados_abertos_sosp/releases/download/v2026.10/Veiculos.-.Furto.-.Jan.2015.a.Nov.2026.csv 2026-12-16T02:50:34Z",
-  "tratamento": "1e8675af74bb16bd",
+  "tratamento": "4f4212df38a79279",
   "total": 36772,
   "ate": "2026-11",
   "sem": 100
@@ -29,14 +29,14 @@
  },
  "RR": {
   "versao": "475106",
-  "tratamento": "1e8675af74bb16bd",
+  "tratamento": "4f4212df38a79279",
   "total": 5937,
   "ate": "2025-12",
   "sem": 11
  },
  "ES": {
   "versao": "\"7793a7102ed97ea451d05f0918739a49\" \"f316a15420bda5d95e5be99642ba5100\"",
-  "tratamento": "1e8675af74bb16bd",
+  "tratamento": "4f4212df38a79279",
   "total": 11045,
   "ate": "2025-12",
   "sem": 2
