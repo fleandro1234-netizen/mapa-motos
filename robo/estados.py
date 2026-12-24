@@ -4,26 +4,18 @@ Cada leitor entrega Caso, ja sem numero de boletim, placa, rua ou bairro. O luga
 """
 import collections
 import csv
-import json
 import re
-from pathlib import Path
 from typing import NamedTuple
 
-from robo.gerar import PERIODOS, TIPOS, _chave_cidade, _modelos, texto, ultimo_mes_cheio
+from robo import municipios
+from robo.gerar import PERIODOS, TIPOS, _modelos, texto, ultimo_mes_cheio
 from robo.motos import cilindrada, faixa, sem_acento
+from robo.municipios import LUGARES, MES_CHEIO, codigo
 from robo.planilha import ler
 
 FAIXAS = ['sem', 'ate300', '301a400', 'media', 'alta']
 DESDE = {'BA': 2022, 'ES': 2023, 'MG': 2024, 'MT': 2024, 'RR': 2019}
 MOTOS = {'MOTOCICLETA', 'MOTONETA', 'CICLOMOTOR', 'TRICICLO', 'MOTOCICLETA/MOTONETA'}
-FORA_DA_LISTA = 0.01
-MES_CHEIO = 0.7  # do normal do estado: abaixo disso o mes ainda esta chegando
-LUGARES = json.loads(Path(__file__).with_name('lugares.json').read_text(encoding='utf-8'))
-_POR_NOME = {uf: {_chave_cidade(nome): codigo for codigo, (nome, _, _) in lugares.items()} for uf, lugares in LUGARES.items()}
-
-
-class MunicipioDesconhecido(Exception):
-    pass
 
 
 class Caso(NamedTuple):
@@ -39,10 +31,6 @@ def _hora(texto):
     """Periodo a partir de "22:55:00", 22 ou "18:00 AS 23:59"."""
     m = re.match(r'\s*(\d{1,2})\b', str(texto if texto is not None else ''))
     return ('madrugada', 'manha', 'tarde', 'noite')[int(m[1]) // 6] if m and int(m[1]) < 24 else 'sem'
-
-
-def _codigo(uf, nome):
-    return _POR_NOME[uf].get(_chave_cidade(nome))
 
 
 def bahia(linhas):
@@ -67,7 +55,7 @@ def espirito_santo(caminhos):
                 vistos.add(chave)
                 dia, mes, ano = d['DATA DO FATO'].split('/')
                 yield Caso(f'{ano}-{mes}', _hora(d['HORA DO FATO']), {'ROUBADO': 'roubo', 'FURTADO': 'furto'}[d['AÇÃO OBJETO'].strip()],
-                           _modelo(d['MARCA'], d['MODELO']), _codigo('ES', d['MUNICÍPIO']), 1)
+                           _modelo(d['MARCA'], d['MODELO']), codigo('ES', d['MUNICÍPIO']), 1)
 
 
 def minas(caminhos):
@@ -82,7 +70,7 @@ def minas(caminhos):
 def mato_grosso(itens):
     """Atributos da camada publica da SESP-MT, pedidos sem placa e sem numero de boletim."""
     for d in itens:
-        yield Caso(f'{d["ano_fato"]}-{d["mes_fato"]:02d}', _hora(d['desc_faixa_6hora_fato']), d['natureza_ocorrencia'].lower(), (d['modelo_veiculo'] or '').upper(), _codigo('MT', d['municipio']), 1)
+        yield Caso(f'{d["ano_fato"]}-{d["mes_fato"]:02d}', _hora(d['desc_faixa_6hora_fato']), d['natureza_ocorrencia'].lower(), (d['modelo_veiculo'] or '').upper(), codigo('MT', d['municipio']), 1)
 
 
 _RORAIMA = {'Município Fato', 'Ano Início Fato', 'Mês Início Fato', 'Turno Início Fato', 'Subgrupo Objeto', 'Marca', 'Grupo Natureza', 'Qtde BO (Env Nat Env Obj)'}
@@ -94,18 +82,14 @@ def roraima(caminho):
         if d['Subgrupo Objeto'].upper() in MOTOS:
             mes = 'JAN FEV MAR ABR MAI JUN JUL AGO SET OUT NOV DEZ'.split().index(d['Mês Início Fato']) + 1
             yield Caso(f'{d["Ano Início Fato"]}-{mes:02d}', _TURNO.get(d['Turno Início Fato'], 'sem'), d['Grupo Natureza'].lower(), d['Marca'].upper(),
-                       _codigo('RR', d['Município Fato']), int(d['Qtde BO (Env Nat Env Obj)']))
+                       codigo('RR', d['Município Fato']), int(d['Qtde BO (Env Nat Env Obj)']))
 
 
 # ---------------------------------------------------------------- pacote
 
 def montar(uf, casos, hoje):
-    """{"motos", "resumo"} no mesmo formato de Sao Paulo, com a coluna "n" (motos por linha) e o centro do municipio no lugar do quadrado."""
+    """{"motos", "resumo", "municipios"}: os dois primeiros no mesmo formato de Sao Paulo, com a coluna "n" (motos por linha) e o centro do municipio no lugar do quadrado."""
     casos = [c for c in casos if f'{DESDE[uf]}-01' <= c.mes <= f'{hoje:%Y-%m}']
-    perdidos = sum(c.n for c in casos if c.cidade not in LUGARES[uf])
-    total = sum(c.n for c in casos)
-    if perdidos > total * FORA_DA_LISTA:
-        raise MunicipioDesconhecido(f'{uf}: {perdidos} de {total} motos com município fora da lista do IBGE')
     contagem = collections.Counter()
     for c in casos:
         contagem[c.modelo] += c.n
@@ -131,9 +115,13 @@ def montar(uf, casos, hoje):
             'modelo': [n_modelo[l[4]] for l in linhas], 'cidade': [n_cidade[nome(l[5])] for l in linhas],
             'x': [ponto(l[5], 1) for l in linhas], 'y': [ponto(l[5], 2) for l in linhas], 'n': [soma[l] for l in linhas],
         },
-        'resumo': {'gerado_em': f'{hoje:%Y-%m-%d}', 'mes_final': ultimo_mes_cheio(volume, MES_CHEIO), 'primeiro_ano': DESDE[uf],
+        'resumo': {'gerado_em': f'{hoje:%Y-%m-%d}', 'mes_final': ultimo_mes_cheio(volume, MES_CHEIO, hoje), 'primeiro_ano': DESDE[uf],
                    'totais': {ano: sum(n for mes, n in volume.items() if mes[:4] == ano) for ano in sorted({m[:4] for m in meses})},
                    'sem_leitura': sum(soma[l] for l in linhas if l[3] == 0), 'texto': []},
     }
     pacote['resumo']['texto'] = texto(pacote, todas=True)
+    por_municipio = collections.Counter()
+    for c in casos:
+        por_municipio[c.cidade if c.cidade in LUGARES[uf] else None, c.tipo, c.mes] += c.n
+    pacote['municipios'] = municipios.montar(uf, por_municipio, hoje, f'{DESDE[uf]}-01', 'motos', pacote['resumo']['mes_final'])
     return pacote

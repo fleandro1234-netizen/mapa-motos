@@ -63,6 +63,11 @@ class Tempo(unittest.TestCase):
         dias = [datetime.date(ano, m, 1) + datetime.timedelta(n) for ano, m, fim in ((2025, 11, 30), (2025, 12, 31), (2026, 1, 31), (2026, 2, 28)) for n in range(fim)]
         self.assertEqual(ultimo_mes_completo(dias), '2026-02')
 
+    def test_mes_de_hoje_nao_e_completo(self):
+        dias = [datetime.date(2026, m, d) for m in (10, 11, 12) for d in range(1, 29)]
+        self.assertEqual(ultimo_mes_completo(dias, datetime.date(2026, 12, 29)), '2026-11')
+        self.assertEqual(ultimo_mes_completo(dias, datetime.date(2027, 1, 5)), '2026-12')
+
     def test_fato_antigo_e_data_no_futuro(self):
         p = montar({2024: [moto(data=datetime.date(2013, 5, 1)), moto(data=None), moto(data=datetime.date(2027, 5, 1))], 2026: [moto()]}, HOJE)
         self.assertEqual(sorted(l['mes'] for l in linhas(p)), ['2026-10', 'antes', 'antes', 'antes'])

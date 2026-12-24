@@ -1,5 +1,6 @@
-import { PADRAO, comparar12, contar, escreverURL, filtrar, lerLugar, lerURL, numero, opcoesDe, padraoDe, partes, porArea, porEstado, poucos, rotulo, somar, somarMeses } from './filtros.js';
-import { criarMapa, taxa } from './mapa.js';
+import { PADRAO, comparar12, contar, escreverURL, filtrar, lerLugar, lerURL, mesCurto, numero, opcoesDe, padraoDe, partes, porArea, porEstado, poucos, rotulo, somar, somarMeses, taxa } from './filtros.js';
+import { criarMapa } from './mapa.js';
+import { COM_MUNICIPIO, SEM_MUNICIPIO, SO_VEICULOS, datasDe, juntar, maisCasos, porMunicipio, procurar, tetoDe, verPorMunicipio } from './municipios.js';
 
 const $ = (id) => document.getElementById(id);
 const form = $('filtros');
@@ -15,6 +16,11 @@ const A_MAO = ['MT']; // o site do estado nao responde ao robo
 let brasil, porTaxa, nomes, conferido; // valem para a pagina toda
 let lugar = ''; // sigla do estado, ou vazio para o Brasil
 let motos, resumo, opcoes, mapa; // "motos" e "resumo" sao do estado aberto; nulos no Brasil e nos estados sem motos separadas
+let municipios = null; // na vista por municipio: { pacotes, lista, features, por, teto }
+let busca = '';
+let aberto = null; // o endereco do que esta na tela
+let falha = ''; // o que nao carregou; some quando outro lugar abre
+let brasilPorMunicipio = false; // como o Brasil estava na ultima vez: e para la que o "Voltar" leva
 let padrao = PADRAO;
 let filtro = PADRAO;
 let pedido = 0;
@@ -27,8 +33,8 @@ function criar(tag, texto, filhos = []) {
   e.append(...filhos);
   return e;
 }
+const avisar = (texto) => { $('aviso').hidden = !texto; $('aviso').textContent = texto; };
 const data = (iso) => iso.split('-').reverse().join('/');
-const mesCurto = (m) => `${'jan fev mar abr mai jun jul ago set out nov dez'.split(' ')[m.slice(5) - 1]}/${m.slice(0, 4)}`;
 const quantos = (n) => (n === 0 ? '0' : rotulo(n));
 const variacao = (pct) => (pct === null ? '' : pct === 0 ? 'estável' : pct > 0 ? `subiu ${pct}%` : `caiu ${-pct}%`);
 const botao = (texto, aoTocar) => {
@@ -119,14 +125,64 @@ function pintarBrasil() {
   $('t-coluna').textContent = 'Estado';
   $('tabela-texto').textContent = `Veículos em geral, de ${$('n-quando').textContent}. Da maior para a menor taxa por 10 mil veículos. Toque no nome para abrir.`;
   $('areas').replaceChildren(...porTaxa.slice(0, linhas).map((e) => criar('tr', null, [
-    criar('td', null, [botao(nome(e), () => { irPara(e.uf); verNoMapa(); }), criar('small', `${taxa(e.taxa)} por 10 mil. ${COM_MOTOS.includes(e.uf) ? 'Tem motos separadas.' : ''}`)]),
+    criar('td', null, [botao(nome(e), () => { irPara(e.uf); verNoMapa(); }), criar('small', `${taxa(e.taxa)} por 10 mil. ${COM_MOTOS.includes(e.uf) ? 'Tem motos separadas.' : SO_VEICULOS.includes(e.uf) ? 'Tem por município.' : ''}`)]),
     ...[e.roubos, e.furtos, e.n].map((v) => criar('td', numero(v)))])));
   $('mais').hidden = porTaxa.length <= linhas;
-  $('aviso').hidden = true;
   $('rodape').textContent = `A taxa divide os casos de 12 meses pela frota de ${mesCurto(brasil.frota_em)}. Estados registram e publicam de jeitos diferentes: compare com cuidado.`;
 }
 
+/** Os numeros de um estado por municipio; sem estado aberto, os do Brasil continuam em cima e as listas sao de municipios. */
+function pintarMunicipios() {
+  const { pacotes: [p], lista } = municipios;
+  const quais = lugar && p.unidade === 'motos' ? 'motos' : 'veículos';
+  const motosDe = lista.filter((x) => x.unidade === 'motos');
+  if (lugar) {
+    const soma = (campo) => lista.reduce((s, x) => s + x[campo], 0);
+    const [n, antes] = [soma('n'), lista[0].antes === null ? null : soma('antes')];
+    const pct = antes === null ? 0 : Math.round(((n - antes) * 100) / antes);
+    $('n-total').textContent = numero(n);
+    $('n-quando').textContent = `${mesCurto(p.inicio)} a ${mesCurto(p.mes_final)}`;
+    $('n-roubos').textContent = numero(soma('roubos'));
+    $('n-furtos').textContent = numero(soma('furtos'));
+    $('n-12').textContent = taxa((n * 10000) / soma('frota'));
+    $('n-12-contra').textContent = `da frota. ${antes === null ? 'Sem os 12 meses anteriores para comparar' : `Nos 12 meses anteriores foram ${numero(antes)} ${quais} (${variacao(pct)})`}`;
+    barras($('cidades'), porTaxaMun(lista).map((x) => [x.nome, x.taxa]), taxa);
+    barras($('modelos'), lista.map((x) => [x.nome, x.n]), rotulo);
+  } else {
+    pintarBrasil();
+    barras($('cidades'), porTaxaMun(motosDe).map((x) => [titulo(x), x.taxa]), taxa);
+    barras($('modelos'), porTaxaMun(lista.filter((x) => x.unidade !== 'motos')).map((x) => [titulo(x), x.taxa]), taxa);
+  }
+  $('t-tabela').textContent = 'Municípios em números';
+  $('t-coluna').textContent = 'Município';
+  tabelaDeMunicipios();
+  $('rodape').textContent = `A taxa divide os casos de 12 meses pela frota de ${mesCurto(p.frota_em)}. Município com menos de 20 casos fica fora das listas de taxa: dois ou três casos a mais mudariam tudo.`;
+}
+const titulo = (x) => (lugar ? x.nome : `${x.nome} (${x.uf})`);
+const porTaxaMun = (lista) => lista.filter((x) => x.firme && x.taxa !== null).sort((a, b) => b.taxa - a.taxa);
+
+function tabelaDeMunicipios() {
+  const { lista } = municipios;
+  const achados = busca ? procurar(lista, busca) : lugar ? lista : lista.filter((x) => x.unidade === 'motos').sort(maisCasos);
+  $('tabela-texto').textContent = (busca ? `${numero(achados.length)} ${achados.length === 1 ? 'município' : 'municípios'} com "${busca}".` : lugar ? `Os ${numero(lista.length)} municípios, do que tem mais casos ao que tem menos.` : 'Os que têm mais motos levadas, nos seis estados que separam moto. Para ver os outros, escreva o nome no campo Município.')
+    + `${mapa ? ' Toque no nome para ver no mapa.' : ''} "Oculto": um dos dois tem de 1 a 4 casos.`;
+  $('areas').replaceChildren(...achados.slice(0, linhas).map((x) => {
+    const b = botao(titulo(x), () => verMunicipio(x));
+    b.disabled = !mapa;
+    const detalhe = (lugar ? '' : `até ${mesCurto(x.ate)}: `) + (!x.n ? 'nenhum caso' : poucos(x.n) ? 'menos de 5 casos' : `${x.taxa === null ? 'sem frota' : taxa(x.taxa)} por 10 mil${lugar ? '' : x.unidade === 'motos' ? ' motos' : ' veículos'}${x.firme ? '' : ', poucos casos'}${x.pct === null ? '' : `, ${variacao(x.pct)}`}`);
+    return criar('tr', null, [criar('td', null, [b, criar('small', detalhe)]), ...partes(x).map((v) => criar('td', v)), criar('td', quantos(x.n))]);
+  }));
+  $('mais').hidden = achados.length <= linhas;
+}
+
+function verMunicipio(x) {
+  mapa?.irAoMunicipio(municipios.por.get(x.c));
+  verNoMapa();
+}
+
 function pintar() {
+  avisar(falha);
+  if (municipios) { pintarMunicipios(); return; }
   if (!motos) { pintarBrasil(); return; }
   const indices = filtrar(motos, filtro);
   const soma = somar(motos, indices);
@@ -146,8 +202,7 @@ function pintar() {
   barras($('modelos'), contar(motos, indices, 'modelo'));
   tabela(areas);
 
-  $('aviso').hidden = indices.length > 0;
-  $('aviso').textContent = 'Nenhuma moto com esses filtros. Mude um filtro ou toque em Limpar.';
+  if (!indices.length) avisar('Nenhuma moto com esses filtros. Mude um filtro ou toque em Limpar.');
   const comLocal = soma.n ? Math.floor((100 * (soma.n - semLocal)) / soma.n) : 0;
   $('rodape').textContent = `${comLocal}% dos casos deste filtro têm local no mapa; os outros entram nos totais e nas listas.`
     + (motos.n ? ' O local é a cidade, marcada no centro do município.' : ` Em ${numero(resumo.sem_leitura)} de ${numero(totalDaBase())} motos da base não deu para ler a cilindrada, e elas ficam fora.`);
@@ -165,8 +220,10 @@ function enquadrar() {
 function mudar(novo) {
   const outraCidade = novo.cidade !== filtro.cidade;
   filtro = novo;
+  falha = '';
   linhas = LINHAS;
   history.replaceState(null, '', location.pathname + escreverURL(filtro, padrao, lugar));
+  aberto = location.search;
   mostrarFiltros();
   pintar();
   if (outraCidade) enquadrar();
@@ -189,29 +246,34 @@ async function buscar(nome) {
 /** Titulo, datas, aviso e analise do lugar aberto. */
 function cabecalho() {
   const nome = nomes[lugar] ?? 'Brasil';
-  const analise = motos ? resumo.texto : lugar ? [] : brasil.texto;
-  $('titulo').textContent = !motos ? `Roubo e furto de veículos: ${nome}` : motos.n ? `Roubo e furto de motos: ${nome}` : `Roubo e furto de motos de média e alta cilindrada: ${nome}`;
+  const p = lugar && municipios?.pacotes[0]; // um estado, por municipio
+  const deMotos = p?.unidade === 'motos';
+  const analise = p ? p.texto : motos ? resumo.texto : lugar ? [] : brasil.texto;
+  $('titulo').textContent = municipios ? `Roubo e furto ${p ? `de ${deMotos ? 'motos' : 'veículos'} ` : ''}por município: ${nome}` : !motos ? `Roubo e furto de veículos: ${nome}` : motos.n ? `Roubo e furto de motos: ${nome}` : `Roubo e furto de motos de média e alta cilindrada: ${nome}`;
   document.title = $('titulo').textContent;
-  $('t-total').textContent = motos ? 'Motos levadas' : 'Veículos levados';
-  $('t-12').textContent = motos ? `12 meses até ${mesCurto(resumo.mes_final)}` : 'Por 10 mil veículos';
-  $('t-cidades').textContent = motos ? 'Cidades com mais casos' : 'Estados com maior taxa por 10 mil';
-  $('t-modelos').textContent = motos ? 'Modelos mais levados' : 'Estados com mais casos';
+  $('t-total').textContent = motos || deMotos ? 'Motos levadas' : municipios && !lugar ? 'Veículos levados nos 27 estados' : 'Veículos levados';
+  $('t-12').textContent = motos ? `12 meses até ${mesCurto(resumo.mes_final)}` : `Por 10 mil ${deMotos ? 'motos' : 'veículos'}`;
+  $('t-cidades').textContent = p ? `Municípios com maior taxa por 10 mil ${deMotos ? 'motos' : 'veículos'}` : municipios ? 'Maior taxa por 10 mil motos (seis estados)' : motos ? 'Cidades com mais casos' : 'Estados com maior taxa por 10 mil';
+  $('t-modelos').textContent = p ? 'Municípios com mais casos' : municipios ? 'Maior taxa por 10 mil veículos (RJ, RS, MS e AC)' : motos ? 'Modelos mais levados' : 'Estados com mais casos';
   $('modelos').parentElement.hidden = motos?.modelos.length === 1;
 
-  const ate = motos ? resumo.fato_mais_recente ?? resumo.mes_final : brasil.mes_final;
+  const ate = p ? p.mes_final : motos ? resumo.fato_mais_recente ?? resumo.mes_final : brasil.mes_final;
   const quando = ate.length > 7 ? data(ate) : mesCurto(ate);
-  const visto = conferido[motos ? lugar : 'BR'];
+  const visto = conferido[motos || p ? lugar : 'BR'];
   const aMao = A_MAO.includes(lugar);
-  $('datas').textContent = `Dados até ${quando}. Fonte conferida${aMao ? ' à mão' : ''} em ${data(visto)}.`;
+  $('datas').textContent = `${municipios && !lugar ? 'Base nacional' : 'Dados'} até ${quando}. Fonte conferida${aMao ? ' à mão' : ''} em ${data(visto)}.`;
   if (!aMao && Date.now() - Date.parse(visto) > 15 * 864e5) $('datas').textContent += ' Atenção: a atualização automática está atrasada.';
   else if (Date.now() - Date.parse(ate) > 130 * 864e5) $('datas').textContent += ` A fonte não publica fatos novos desde ${quando}.`;
 
-  $('analise-de').textContent = motos ? (motos.n ? 'Motos de todas as cilindradas, sem os filtros da página.' : 'Acima de 400 cc, sem os filtros da página.') : 'Veículos em geral, não só motos.';
+  $('analise-de').textContent = deMotos ? 'Motos de todas as cilindradas.' : motos ? (motos.n ? 'Motos de todas as cilindradas, sem os filtros da página.' : 'Acima de 400 cc, sem os filtros da página.') : municipios && !lugar ? 'Base nacional: os 27 estados, veículos em geral. O mapa e as listas são dos municípios.' : 'Veículos em geral, não só motos.';
   $('analise').replaceChildren(...(analise.length ? analise : analiseDoEstado()).map((t) => criar('li', t)));
   $('nota-texto').textContent = nota(nome);
-  $('atalhos').hidden = Boolean(motos);
+  $('atalhos').hidden = Boolean(motos || municipios);
   $('voltar').hidden = !lugar;
   form.hidden = !motos;
+  $('procura').hidden = !municipios;
+  $('trocar').hidden = Boolean(lugar) && !COM_MOTOS.includes(lugar); // so quem tem as duas vistas
+  $('trocar').textContent = !municipios ? 'Por município' : lugar ? 'Mapa de calor' : 'Por estado';
 }
 
 /** Estado sem motos separadas: o que a base nacional diz dele. */
@@ -223,10 +285,14 @@ function analiseDoEstado() {
   return [`Em 12 meses, ${numero(e.n)} veículos roubados ou furtados, contra ${numero(e.antes)} nos 12 anteriores (${variacao(e.pct)}).`,
     `São ${taxa(e.taxa)} por 10 mil veículos da frota. É a ${posicao}ª maior taxa dos 27 estados. No Brasil são ${taxa(media)}.`,
     ...(buracos ? [`Registros muito abaixo do normal em ${buracos.map(mesCurto).join(', ')}: a conta pode estar menor do que a real.`] : []),
-    'Este mapa ainda não traz os dados só de motos deste estado. A base nacional não separa.'];
+    `Por município: ${SEM_MUNICIPIO[lugar]}.`];
 }
 
 function nota(nome) {
+  if (municipios) return !lugar ? 'Dez estados publicam por município. Em seis a conta é só de motos; em RJ, RS, MS e AC é de veículos em geral. Os outros ficam em cinza: toque para ver o motivo. '
+      + `São os 12 meses mais recentes de cada um: ${datasDe(municipios.pacotes)}.`
+    : SO_VEICULOS.includes(lugar) ? `${nome}: por município, mas de veículos em geral. O estado não separa moto de carro e caminhão.`
+      : 'Motos de todas as cilindradas, por município, em 12 meses.';
   if (!motos) return lugar ? `${nome}: este mapa ainda não traz os dados só de motos. Os números são de veículos em geral. Só de motos, por cidade, há estes:`
     : 'A base nacional traz os 27 estados, mas soma motos, carros e caminhões. Só de motos, por cidade, há estes:';
   if (!motos.n) return 'Só motos acima de 400 cc. Ligue "301 a 400" para somar essas.';
@@ -241,26 +307,49 @@ async function buscarMotos(uf) {
   return { motos: m, resumo: r };
 }
 
-function falhou(erro) {
-  console.error(erro);
-  $('aviso').hidden = false;
-  $('aviso').textContent = 'Não consegui carregar os dados. Confira a internet e abra a página de novo.';
+async function buscarMunicipios(ufs) {
+  const partes = await Promise.all(ufs.map(async (uf) => {
+    const [pacote, contornos] = await Promise.all([`dados/mun-${uf}.json`, `contornos/${uf}.json`].map(buscar));
+    const lista = porMunicipio(pacote).map((x) => ({ ...x, uf, unidade: pacote.unidade }));
+    const teto = tetoDe(lista);
+    return { pacote, lista, teto, features: juntar(contornos, lista, teto, pacote.unidade, uf) };
+  }));
+  const features = partes.flatMap((x) => x.features);
+  return { pacotes: partes.map((x) => x.pacote), lista: partes.flatMap((x) => x.lista), features, por: new Map(features.map((f) => [f.properties.c, f])), teto: partes[0].teto };
 }
 
+
 /** Abre o Brasil ou um estado, com os filtros que estiverem no endereco. */
-async function abrirLugar() {
+async function abrirLugar(voltando) {
   const meu = ++pedido; // quem tocar em outro estado antes de este chegar fica com o ultimo
-  const uf = lerLugar(location.search, Object.keys(nomes));
+  let uf = lerLugar(location.search, Object.keys(nomes));
+  let faltou = '';
   let pacote = { motos: null, resumo: null };
+  let novos = null;
   try {
-    if (COM_MOTOS.includes(uf)) pacote = await buscarMotos(uf);
+    if (verPorMunicipio(location.search, uf)) novos = await buscarMunicipios(uf ? [uf] : COM_MUNICIPIO);
+    else if (COM_MOTOS.includes(uf)) pacote = await buscarMotos(uf);
   } catch (erro) {
-    if (meu === pedido) falhou(erro);
-    return;
+    if (meu !== pedido) return;
+    console.error(erro);
+    faltou = `Não consegui carregar ${uf ? nomes[uf] : 'os municípios'}. Confira a internet e tente de novo.`;
+    history[voltando ? 'pushState' : 'replaceState'](null, '', location.pathname + (aberto ?? '')); // quem usou o voltar do navegador pode tentar de novo
+    if (aberto !== null) { // o que estava na tela continua valendo
+      falha = faltou;
+      $('lugar').value = lugar;
+      avisar(falha);
+      return;
+    }
+    uf = ''; // primeira abertura: o Brasil por estado ja esta carregado
   }
   if (meu !== pedido) return;
+  falha = faltou;
+  aberto = location.search;
   ({ motos, resumo } = pacote);
+  municipios = novos;
+  busca = $('busca').value = '';
   lugar = uf;
+  if (!uf) brasilPorMunicipio = Boolean(novos);
   linhas = LINHAS;
   $('lugar').value = uf;
   if (motos) {
@@ -276,6 +365,7 @@ async function abrirLugar() {
     preencher('periodo', opcoes.periodo, (v) => NOMES.periodo[v]);
     mostrarFiltros();
   }
+  if (municipios) $('nomes').replaceChildren(...municipios.lista.map((x) => new Option(titulo(x))));
   cabecalho();
   mostrarNoMapa();
   pintar();
@@ -283,13 +373,23 @@ async function abrirLugar() {
 }
 
 function mostrarNoMapa() {
-  if (motos) mapa?.entrar(lugar, Boolean(motos.n)); else mapa?.mostrarBrasil(porTaxa, lugar);
+  if (municipios) mapa?.mostrarMunicipios(lugar, municipios.features, { teto: municipios.teto, unidade: municipios.pacotes[0].unidade, motivos: SEM_MUNICIPIO });
+  else if (motos) mapa?.entrar(lugar, Boolean(motos.n)); else mapa?.mostrarBrasil(porTaxa, lugar);
 }
 
-function irPara(uf) {
-  if (uf === lugar) return;
-  history.pushState(null, '', location.pathname + (uf && `?uf=${uf}`));
+function irPara(uf, porMunicipioTambem = false) {
+  const q = new URLSearchParams({ ...(uf && { uf }), ...(porMunicipioTambem && { ver: 'municipios' }) }).toString();
+  history.pushState(null, '', location.pathname + (q && `?${q}`));
   abrirLugar();
+}
+
+/** Escreveu o nome inteiro, ou escolheu na lista: o mapa vai ate la. */
+function procurarMunicipio(e) {
+  busca = $('busca').value.trim();
+  linhas = LINHAS;
+  const exato = busca ? municipios.lista.find((x) => titulo(x) === busca) ?? (e.type === 'submit' ? procurar(municipios.lista, busca)[0] : null) : null;
+  tabelaDeMunicipios();
+  if (exato && (e.type === 'submit' || e.type === 'change')) verMunicipio(exato);
 }
 
 async function abrir() {
@@ -297,7 +397,8 @@ async function abrir() {
   try {
     [brasil, conferido, estados, sp] = await Promise.all(['dados/brasil.json', 'dados/fontes.json', 'estados.json', 'dados/verificacao.json'].map(buscar));
   } catch (erro) {
-    falhou(erro);
+    console.error(erro);
+    avisar('Não consegui carregar os dados. Confira a internet e abra a página de novo.');
     return;
   }
   conferido.SP = sp.verificado_em;
@@ -309,17 +410,22 @@ async function abrir() {
     return g;
   };
   const emOrdem = Object.keys(nomes).sort((a, b) => nomes[a].localeCompare(nomes[b], 'pt-BR'));
-  $('lugar').replaceChildren(new Option('Brasil', ''), grupo('Só motos', emOrdem.filter((uf) => COM_MOTOS.includes(uf))), grupo('Veículos em geral', emOrdem.filter((uf) => !COM_MOTOS.includes(uf))));
+  $('lugar').replaceChildren(new Option('Brasil', ''), grupo('Só motos', emOrdem.filter((uf) => COM_MOTOS.includes(uf))), grupo('Veículos, por município', emOrdem.filter((uf) => SO_VEICULOS.includes(uf))), grupo('Veículos, só o estado', emOrdem.filter((uf) => uf in SEM_MUNICIPIO)));
   $('atalhos').replaceChildren(...COM_MOTOS.map((uf) => botao(nomes[uf], () => irPara(uf))));
   await abrirLugar();
 
-  $('lugar').addEventListener('change', (e) => irPara(e.target.value));
-  $('voltar').addEventListener('click', () => irPara(''));
+  const naVista = () => (SO_VEICULOS.includes(lugar) ? brasilPorMunicipio : Boolean(municipios));
+  $('lugar').addEventListener('change', (e) => irPara(e.target.value, naVista() && (!e.target.value || COM_MOTOS.includes(e.target.value))));
+  $('voltar').addEventListener('click', () => irPara('', naVista()));
+  $('trocar').addEventListener('click', () => irPara(lugar, !municipios));
+  $('busca').addEventListener('input', procurarMunicipio);
+  $('busca').addEventListener('change', procurarMunicipio);
+  $('procura').addEventListener('submit', (e) => { e.preventDefault(); procurarMunicipio(e); });
   addEventListener('popstate', abrirLugar);
   form.addEventListener('change', (e) => mudar(lerFormulario(e.target.name)));
   form.addEventListener('submit', (e) => e.preventDefault());
   form.addEventListener('reset', (e) => { e.preventDefault(); mudar({ ...padrao }); });
-  $('mais').addEventListener('click', () => { linhas += LINHAS * 2; pintar(); });
+  $('mais').addEventListener('click', () => { linhas += LINHAS * 2; if (municipios) tabelaDeMunicipios(); else pintar(); });
 
   mapa = await criarMapa({
     lugar: $('mapa'), botao3d: $('ver3d'), legenda: $('legenda-texto'), estados, aoEscolherEstado: irPara,

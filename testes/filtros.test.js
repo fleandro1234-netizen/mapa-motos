@@ -56,13 +56,14 @@ test('area: junta pela escala, e a soma mais os sem local fecha com o total', ()
     assert.equal(r.areas.reduce((s, a) => s + a.n, 0) + r.semLocal, todas.length, `passo ${passo}`);
   }
   assert.deepEqual(porArea(M, todas, 10), { semLocal: 2, areas: [
-    { x: -467, y: -236, n: 3, roubos: 2, furtos: 1, cidade: 'São Paulo' }, { x: -471, y: -230, n: 2, roubos: 1, furtos: 1, cidade: 'Campinas' }] });
+    { x: -471, y: -230, n: 2, roubos: 1, furtos: 1, cidade: 'Campinas' }, { x: -467, y: -236, n: 3, roubos: 2, furtos: 1, cidade: 'São Paulo' }] });
   // -4664 e -4663 caem no mesmo quadrado de 2 km; -2356 e -2355 tambem. Em 1 km sao quatro lugares.
   assert.deepEqual([1, 2, 10].map((p) => porArea(M, todas, p).areas.length), [4, 2, 2]);
 });
 
 test('contagem em ordem, com empate pelo nome', () => {
-  assert.deepEqual(contar(M, filtrar(M, PADRAO), 'cidade'), [['São Paulo', 4], ['Campinas', 3]]);
+  assert.deepEqual(contar(M, filtrar(M, PADRAO), 'cidade'), [['Campinas', 3], ['São Paulo', 4]]); // de 1 a 4 empatam
+  assert.deepEqual(contar({ ...M, n: M.mes.map((_, i) => (M.cidades[M.cidade[i]] === 'São Paulo' ? 9 : 2)) }, filtrar(M, PADRAO), 'cidade'), [['São Paulo', 36], ['Campinas', 6]]);
   assert.deepEqual(contar(M, [0, 4], 'modelo'), [['BMW R1250 GS', 1], ['Honda CB 500X', 1]]);
 });
 
@@ -160,4 +161,12 @@ test('dado publicado, Brasil: 27 estados e o total da analise', () => {
   assert.equal(estados.length, 27);
   assert.ok(texto[0].includes(`teve ${n(estados.reduce((s, e) => s + e.n, 0))} veículos`));
   assert.ok(texto[2].includes(estados[0].taxa.toFixed(1).replace('.', ',')) && texto[2].includes(estados[26].taxa.toFixed(1).replace('.', ',')));
+});
+
+test('a ordem das listas nao conta quantos sao os "menos de 5"', () => {
+  const casos = [['A', 1, 400], ['B', 4, 300], ['C', 9, 500], ['D', 2, 100], ['F', 3, 200]]; // nome, motos, posicao
+  const T = { ...E, cidades: casos.map(([nome]) => nome), mes: casos.map(() => 1), periodo: casos.map(() => 3), tipo: casos.map(() => 0), faixa: casos.map(() => 1), modelo: casos.map(() => 1), cidade: casos.map((_, i) => i), x: casos.map(([, , x]) => x), y: casos.map(() => 0), n: casos.map(([, n]) => n) };
+  const todas = [0, 1, 2, 3, 4];
+  assert.deepEqual(porArea(T, todas, 1).areas.map((a) => a.cidade), ['C', 'D', 'F', 'B', 'A']); // o de 9 na frente, os outros pela posicao
+  assert.deepEqual(contar(T, todas, 'cidade').map(([nome]) => nome), ['C', 'A', 'B', 'D', 'F']); // e aqui pelo nome
 });

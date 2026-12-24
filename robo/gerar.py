@@ -61,18 +61,18 @@ def _ultimo_com_volume(contagem, parte):
     return max(k for k, n in contagem.items() if n >= minimo)
 
 
-def ultimo_mes_cheio(volume, parte):
-    """O mais recente que chega a uma parte do normal dos 12 meses antes dele: mes pela metade espera a proxima rodada."""
-    meses = sorted(volume)
+def ultimo_mes_cheio(volume, parte, hoje):
+    """O mais recente que ja acabou e chega a uma parte do normal dos 12 meses antes dele: mes pela metade espera a proxima rodada."""
+    meses = sorted(m for m in volume if m < f'{hoje:%Y-%m}') or sorted(volume)
     for i in range(len(meses) - 1, 0, -1):
         if volume[meses[i]] >= statistics.median(volume[m] for m in meses[max(0, i - 12):i]) * parte:
             return meses[i]
     return meses[0]
 
 
-def ultimo_mes_completo(datas):
-    """O ultimo mes com os 5 dias finais cheios."""
-    fins = collections.Counter(f'{d:%Y-%m}' for d in datas if d.day > calendar.monthrange(d.year, d.month)[1] - 5)
+def ultimo_mes_completo(datas, hoje=datetime.date.max):
+    """O ultimo mes com os 5 dias finais cheios; o mes de hoje ainda nao acabou."""
+    fins = collections.Counter(f'{d:%Y-%m}' for d in datas if d.day > calendar.monthrange(d.year, d.month)[1] - 5 and f'{d:%Y-%m}' < f'{hoje:%Y-%m}')
     if fins:
         return _ultimo_com_volume(fins, 1 / 2)
     return f'{max(datas).replace(day=1) - datetime.timedelta(1):%Y-%m}'
@@ -113,7 +113,7 @@ def montar(por_ano, hoje):
             'modelo': [n_modelo[l[4]] for l in linhas], 'cidade': [n_cidade[l[5]] for l in linhas], 'y': [l[6] for l in linhas], 'x': [l[7] for l in linhas],
         },
         'resumo': {
-            'gerado_em': f'{hoje:%Y-%m-%d}', 'fato_mais_recente': f'{_ultimo_com_volume(collections.Counter(datas), 1 / 4):%Y-%m-%d}', 'mes_final': ultimo_mes_completo(datas), 'primeiro_ano': primeiro,
+            'gerado_em': f'{hoje:%Y-%m-%d}', 'fato_mais_recente': f'{_ultimo_com_volume(collections.Counter(datas), 1 / 4):%Y-%m-%d}', 'mes_final': ultimo_mes_completo(datas, hoje), 'primeiro_ano': primeiro,
             'totais': {str(ano): len(por_ano[ano]) for ano in sorted(por_ano)}, 'sem_leitura': sum(m.cc is None for m in todas), 'texto': [],
         },
         'avisos': avisos,

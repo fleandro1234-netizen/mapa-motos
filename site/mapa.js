@@ -1,5 +1,6 @@
-// O mapa: no Brasil, estados pintados pela taxa; dentro do estado, calor em 2D e colunas em 3D. Recebe tudo ja somado; nao decide numero nenhum.
-import { numero, partes, rotulo } from './filtros.js';
+// O mapa: no Brasil, estados pintados pela taxa; dentro do estado, calor em 2D e colunas em 3D; ou os municipios pintados pela taxa. Recebe tudo ja somado; nao decide numero nenhum.
+import { numero, partes, rotulo, taxa } from './filtros.js';
+import { RAMPA } from './municipios.js';
 
 const FUNDO = 'https://tiles.openfreemap.org/styles/dark';
 const MOLDURA = { top: 60, bottom: 24, left: 16, right: 16 }; // em cima ficam os botoes
@@ -8,7 +9,6 @@ const BRASIL = [[-74, -33.8], [-31, 5.3]]; // sem as ilhas do alto mar, com folg
 const SIGLA_NO_MAR = { RN: [-34.8, -5.5], PB: [-34.4, -7.05], PE: [-34.4, -8.6], AL: [-35.2, -10.1], SE: [-36.5, -11.5], ES: [-39.3, -20.2], RJ: [-40.8, -23.2], SC: [-48.1, -27.7] };
 const SIGLA_GO = [-50.6, -17.4];
 const TROCA = 10; // ate este zoom, colunas de 10 km; dele em diante, de 2 km
-const RAMPA = ['#6e511d', '#9a7228', '#d9a441', '#f0cb80', '#fff1cf']; // no fundo escuro, mais claro = mais motos
 // o cinza do mapa do app do BOX (lib/mapa-estilo.ts), posto por cima do fundo escuro do OpenFreeMap
 const CINZA = {
   background: '#161616', water: '#070707', waterway: '#070707', landuse_residential: '#1a1a1a', landcover_wood: '#1b1b1b', landuse_park: '#1b1b1b',
@@ -66,8 +66,6 @@ export function limites(geometria) {
   return caixas.reduce((maior, c) => (area(c) > area(maior) ? c : maior));
 }
 
-export const taxa = (v) => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-
 export async function criarMapa({ lugar, botao3d, legenda, estados, aoMudarEscala, aoEscolherEstado }) {
   let gl, m;
   try {
@@ -107,6 +105,7 @@ export async function criarMapa({ lugar, botao3d, legenda, estados, aoMudarEscal
   m.addSource('fora', vazio);
   m.addSource('estados', { ...vazio, promoteId: 'uf' });
   m.addSource('calor', vazio);
+  m.addSource('municipios', { ...vazio, promoteId: 'c' });
   m.addSource('dez', { ...vazio, generateId: true });
   m.addSource('dois', { ...vazio, generateId: true });
 
@@ -135,6 +134,14 @@ export async function criarMapa({ lugar, botao3d, legenda, estados, aoMudarEscal
   m.addLayer({ id: 'estado-escolhido', type: 'line', source: 'estados', filter: ['==', ['get', 'uf'], ''], paint: { 'line-color': '#ffffff', 'line-width': 3 } }, primeiroNome);
   m.addLayer({ id: 'estado-coluna', type: 'fill-extrusion', source: 'estados', layout: { visibility: 'none' }, paint: { 'fill-extrusion-color': noAlvo('#ffffff', corDoEstado), 'fill-extrusion-opacity': 0.95,
     'fill-extrusion-height': ['interpolate', ['exponential', 0.5], ['zoom'], 2, ['*', ['/', ['get', 'taxa'], ['get', 'maior']], ALTURA_BR], 8, ['*', ['/', ['get', 'taxa'], ['get', 'maior']], ALTURA_BR / 64]] } }, primeiroNome);
+  const COR = ['to-color', ['get', 'cor']];
+  m.addLayer({ id: 'sem-mun', type: 'fill', source: 'estados', filter: ['has', 'motivo'], paint: { 'fill-color': '#4b4b4b', 'fill-opacity': noAlvo(0.9, 0.55) } }, primeiroNome);
+  m.addLayer({ id: 'mun', type: 'fill', source: 'municipios', paint: { 'fill-color': noAlvo('#ffffff', COR), 'fill-opacity': 0.88 } }, primeiroNome);
+  m.addLayer({ id: 'mun-linha', type: 'line', source: 'municipios', paint: { 'line-color': '#050505', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.1, 6, 0.6, 9, 1.4] } }, primeiroNome);
+  m.addLayer({ id: 'mun-uf', type: 'line', source: 'estados', paint: { 'line-color': '#9a9a9a', 'line-width': 0.8 } }, primeiroNome);
+  m.addLayer({ id: 'mun-escolhido', type: 'line', source: 'municipios', filter: ['==', ['get', 'c'], ''], paint: { 'line-color': '#ffffff', 'line-width': 3 } }, primeiroNome);
+  m.addLayer({ id: 'mun-coluna', type: 'fill-extrusion', source: 'municipios', layout: { visibility: 'none' }, paint: { 'fill-extrusion-color': noAlvo('#ffffff', COR), 'fill-extrusion-opacity': 0.95,
+    'fill-extrusion-height': ['interpolate', ['exponential', 0.5], ['zoom'], 2, ['*', ['get', 'altura'], ALTURA_BR], 10, ['*', ['get', 'altura'], ALTURA_BR / 256]] } }, primeiroNome);
   if (temLetras) {
     m.addSource('siglas', vazio);
     m.addLayer({ id: 'estado-nome', type: 'symbol', source: 'siglas', layout: { 'text-field': ['get', 't'], 'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 2.5, 9, 4, 13, 6, 17], 'text-line-height': 1.1, 'text-anchor': ['get', 'lado'], 'text-padding': 0, 'symbol-sort-key': ['-', 0, ['get', 'taxa']] },
@@ -142,7 +149,8 @@ export async function criarMapa({ lugar, botao3d, legenda, estados, aoMudarEscal
   }
 
   let em3d = false;
-  let noBrasil = true;
+  let noBrasil = true; // a camera reta e os limites do pais
+  let municipal = null; // { uf, teto, unidade } quando os municipios estao pintados
   let moldura = BRASIL;
   const camera = () => (em3d ? { pitch: 52, bearing: noBrasil ? 0 : -14 } : { pitch: 0, bearing: 0 });
   const enquadrar = (limite) => { moldura = limite; m.fitBounds(limite, { ...camera(), padding: MOLDURA, duration: 900 }); };
@@ -153,6 +161,13 @@ export async function criarMapa({ lugar, botao3d, legenda, estados, aoMudarEscal
   const fonteAtual = () => (m.getZoom() < TROCA ? 'dez' : 'dois');
 
   function escreverLegenda() {
+    if (municipal) {
+      const { uf, teto, unidade } = municipal;
+      const oque = em3d ? 'Altura e cor' : 'Cor';
+      legenda.textContent = uf ? `${oque}: ${unidade === 'motos' ? 'motos' : 'veículos'} levados em 12 meses, por 10 mil da frota. De 0 a ${taxa(teto)} ou mais. Apagado: 5 a 19 casos. Escuro: menos de 5, ou nenhum.`.replace('motos levados', 'motos levadas')
+        : `${oque}: taxa pela frota, cada estado na própria escala. Cinza claro: estado sem dado por município.`;
+      return;
+    }
     if (noBrasil) {
       legenda.textContent = `${em3d ? 'Altura e cor' : 'Cor'}: veículos roubados ou furtados em 12 meses, por 10 mil da frota. De 0 a ${maiorTaxa}.`;
       return;
@@ -164,7 +179,7 @@ export async function criarMapa({ lugar, botao3d, legenda, estados, aoMudarEscal
       : `Calor relativo ao filtro escolhido. ${semCor}`;
   }
   function conferirEscala() {
-    if (noBrasil) { escreverLegenda(); return; }
+    if (noBrasil || municipal) { escreverLegenda(); return; }
     const nova = fonteAtual();
     if (nova !== escala) { escala = nova; aoMudarEscala(nova === 'dez' ? 10 : 2); }
     escreverLegenda();
@@ -186,9 +201,9 @@ export async function criarMapa({ lugar, botao3d, legenda, estados, aoMudarEscal
     popup.setDOMContent(caixa).addTo(m);
   }
   function apontar(e) {
-    const camada = noBrasil ? (em3d ? 'estado-coluna' : 'estado') : `${em3d ? 'coluna' : 'toque'}-${fonteAtual()}`;
-    const f = m.queryRenderedFeatures(e.point, { layers: [camada] })[0];
-    if (f && noBrasil && e.type === 'click') { soltar(); aoEscolherEstado(f.properties.uf); return; }
+    const camadas = municipal ? [em3d ? 'mun-coluna' : 'mun', 'sem-mun'] : [noBrasil ? (em3d ? 'estado-coluna' : 'estado') : `${em3d ? 'coluna' : 'toque'}-${fonteAtual()}`];
+    const f = m.queryRenderedFeatures(e.point, { layers: camadas })[0];
+    if (f && noBrasil && !municipal && e.type === 'click') { soltar(); aoEscolherEstado(f.properties.uf); return; }
     if (!f) { soltar(); return; }
     if (alvo?.id !== f.id || alvo?.source !== f.source) {
       soltar();
@@ -196,7 +211,9 @@ export async function criarMapa({ lugar, botao3d, legenda, estados, aoMudarEscal
       m.setFeatureState(alvo, { alvo: true });
       m.getCanvas().style.cursor = 'pointer';
       const p = f.properties;
-      if (noBrasil) dizer(p.nome, `${taxa(p.taxa)} por 10 mil veículos`, `Roubos: ${numero(p.roubos)}. Furtos: ${numero(p.furtos)}.`, 'Toque para abrir');
+      if (p.motivo) dizer(p.nome, `Sem dado por município: ${p.motivo}.`);
+      else if (municipal) dizer(municipal.uf ? p.nome : `${p.nome} (${p.uf})`, ...p.texto.split('\n'));
+      else if (noBrasil) dizer(p.nome, `${taxa(p.taxa)} por 10 mil veículos`, `Roubos: ${numero(p.roubos)}. Furtos: ${numero(p.furtos)}.`, 'Toque para abrir');
       else dizer(`${rotulo(p.n)} motos`, p.cidade, ...(p.crimes ? [p.crimes] : []));
     }
     popup.setLngLat(e.lngLat);
@@ -217,10 +234,20 @@ export async function criarMapa({ lugar, botao3d, legenda, estados, aoMudarEscal
   }
   /** Liga so as camadas do modo atual: Brasil ou estado, 2D ou 3D. */
   function vestir() {
-    const visivel = { estado: noBrasil && !em3d, 'estado-linha': noBrasil && !em3d, 'estado-escolhido': noBrasil && !em3d, 'estado-coluna': noBrasil && em3d, 'estado-nome': noBrasil,
-      fora: !noBrasil, divisa: !noBrasil, calor: !noBrasil && !em3d, 'toque-dez': !noBrasil, 'toque-dois': !noBrasil, 'coluna-dez': !noBrasil && em3d, 'coluna-dois': !noBrasil && em3d };
+    const paises = noBrasil && !municipal;
+    const quadros = !noBrasil && !municipal;
+    const todos = noBrasil && Boolean(municipal);
+    const visivel = { estado: paises && !em3d, 'estado-linha': paises && !em3d, 'estado-escolhido': paises && !em3d, 'estado-coluna': paises && em3d, 'estado-nome': paises,
+      fora: !noBrasil, divisa: quadros, calor: quadros && !em3d, 'toque-dez': quadros, 'toque-dois': quadros, 'coluna-dez': quadros && em3d, 'coluna-dois': quadros && em3d,
+      mun: municipal && !em3d, 'mun-linha': municipal && !em3d, 'mun-escolhido': municipal && !em3d, 'mun-coluna': municipal && em3d, 'sem-mun': todos, 'mun-uf': todos };
     for (const id of cidades) visivel[id] = !noBrasil;
     for (const [id, sim] of Object.entries(visivel)) if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', sim ? 'visible' : 'none');
+  }
+  /** Escurece o que esta fora da divisa. */
+  function cercar(uf) {
+    const { geometry } = estados.features.find((f) => f.properties.uf === uf);
+    m.getSource('fora').setData(poligono([[[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]], ...geometry.coordinates.map(([anel]) => anel)]));
+    return geometry;
   }
   botao3d.addEventListener('click', () => virar(!em3d));
   botao3d.disabled = false;
@@ -230,6 +257,7 @@ export async function criarMapa({ lugar, botao3d, legenda, estados, aoMudarEscal
     mostrarBrasil(lista, uf) {
       soltar();
       noBrasil = true;
+      municipal = null;
       const maior = lista[0].taxa;
       maiorTaxa = taxa(maior);
       const dados = new Map(lista.map((e) => [e.uf, e]));
@@ -249,15 +277,35 @@ export async function criarMapa({ lugar, botao3d, legenda, estados, aoMudarEscal
     entrar(uf, municipios) {
       soltar();
       noBrasil = false;
+      municipal = null;
       porMunicipio = municipios;
       escala = null;
-      const { geometry } = estados.features.find((f) => f.properties.uf === uf);
+      const geometry = cercar(uf);
       // por municipio sao poucos pontos e afastados: calor mais largo e mais forte
       m.setPaintProperty('calor', 'heatmap-intensity', municipios ? 1.6 : CALOR.intensidade);
       m.setPaintProperty('calor', 'heatmap-radius', municipios ? ['interpolate', ['exponential', 2], ['zoom'], 5, 20, 8, 44, 13, 190] : CALOR.raio);
-      m.getSource('fora').setData(poligono([[[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]], ...geometry.coordinates.map(([anel]) => anel)]));
       vestir();
       enquadrar(limites(geometry));
+    },
+    /** Os municipios ja com cor, altura e texto; sem "uf", os dez estados de uma vez e o motivo de cada um dos outros. */
+    mostrarMunicipios(uf, features, { teto, unidade, motivos }) {
+      soltar();
+      noBrasil = !uf;
+      municipal = { uf, teto, unidade };
+      m.getSource('municipios').setData(colecao(features));
+      m.setFilter('mun-escolhido', ['==', ['get', 'c'], '']);
+      if (!uf) m.getSource('estados').setData(colecao(estados.features.map((f) => ({ ...f, properties: { uf: f.properties.uf, nome: f.properties.nome, ...(motivos[f.properties.uf] && { motivo: motivos[f.properties.uf] }) } }))));
+      vestir();
+      enquadrar(uf ? limites(cercar(uf)) : BRASIL);
+      escreverLegenda();
+    },
+    /** Chega perto de um municipio e abre o que se sabe dele. */
+    irAoMunicipio({ geometry, properties: p }) {
+      soltar();
+      m.setFilter('mun-escolhido', ['==', ['get', 'c'], p.c]);
+      const [[o, s], [l, n]] = limites(geometry);
+      m.fitBounds([[o, s], [l, n]], { ...camera(), padding: 110, maxZoom: 10, duration: 900 });
+      m.once('moveend', () => { dizer(municipal?.uf ? p.nome : `${p.nome} (${p.uf})`, ...p.texto.split('\n')); popup.setLngLat([(o + l) / 2, (s + n) / 2]); });
     },
     mostrar({ calor, dez, dois }) {
       soltar();
@@ -274,7 +322,8 @@ export async function criarMapa({ lugar, botao3d, legenda, estados, aoMudarEscal
           ['interpolate', ['linear'], ['sqrt', ['/', valor, teto]], ...RAMPA.flatMap((c, i) => [i / 4, c])]]);
       }
       // por municipio, a capital tem dezenas de vezes mais que o resto: a raiz deixa as cidades menores aparecerem
-      const peso = porMunicipio ? ['sqrt', ['/', ['get', 'n'], Math.max(2, calor[0]?.n ?? 0)]] : ['/', ['get', 'n'], Math.max(2, calor[0]?.n ?? 0)];
+      const fatia = ['/', ['get', 'n'], calor.reduce((maior, a) => Math.max(maior, a.n), 2)];
+      const peso = porMunicipio ? ['sqrt', fatia] : fatia;
       m.setPaintProperty('calor', 'heatmap-weight', ['min', 1, peso]);
       conferirEscala();
     },

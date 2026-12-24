@@ -9,9 +9,13 @@ const milhar = new Intl.NumberFormat('pt-BR');
 export const numero = (n) => milhar.format(n);
 export const rotulo = (n) => (n < MINIMO_POR_AREA ? 'menos de 5' : numero(n));
 export const poucos = (n) => n < MINIMO_POR_AREA;
+/** Para por em ordem sem contar o que a pagina esconde: de 1 a 4 todos empatam. */
+export const ordem = (n) => (poucos(n) ? Math.sign(n) : n);
+export const mesCurto = (m) => `${'jan fev mar abr mai jun jul ago set out nov dez'.split(' ')[m.slice(5) - 1]}/${m.slice(0, 4)}`;
+export const taxa = (v) => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 /** Em Sao Paulo cada linha e uma moto; nos outros estados a linha traz quantas, somadas por municipio. */
 const peso = (m, i) => m.n?.[i] ?? 1;
-const percentual = (atual, anterior) => (anterior < BASE_MINIMA || (atual > 0 && poucos(atual)) ? null : Math.round(((atual - anterior) * 100) / anterior));
+export const percentual = (atual, anterior) => (anterior < BASE_MINIMA || (atual > 0 && poucos(atual)) ? null : Math.round(((atual - anterior) * 100) / anterior));
 
 /** Fora de Sao Paulo sao poucas as motos acima de 400 cc: a pagina abre com todas. */
 export const padraoDe = (m) => ({ ...PADRAO, faixas: m.n ? opcoesDe(m).faixas : PADRAO.faixas });
@@ -64,7 +68,7 @@ export function porArea(m, indices, passo) {
     a.cidades.set(m.cidade[i], (a.cidades.get(m.cidade[i]) ?? 0) + quantas);
   }
   const lista = [...areas.values()].map(({ cidades, ...a }) => ({ ...a, cidade: m.cidades[[...cidades].sort((p, q) => q[1] - p[1] || p[0] - q[0])[0][0]] }));
-  return { semLocal, areas: lista.sort((a, b) => b.n - a.n || a.x - b.x || a.y - b.y) };
+  return { semLocal, areas: lista.sort((a, b) => ordem(b.n) - ordem(a.n) || a.x - b.x || a.y - b.y) };
 }
 
 /** [[nome, quantas]] da coluna "cidade" ou "modelo", da maior para a menor. */
@@ -72,7 +76,7 @@ export function contar(m, indices, coluna) {
   const nomes = coluna === 'modelo' ? m.modelos.map((p) => p.join(' ')) : m.cidades;
   const c = new Map();
   for (const i of indices) c.set(m[coluna][i], (c.get(m[coluna][i]) ?? 0) + peso(m, i));
-  return [...c].map(([k, n]) => [nomes[k], n]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR'));
+  return [...c].map(([k, n]) => [nomes[k], n]).sort((a, b) => ordem(b[1]) - ordem(a[1]) || a[0].localeCompare(b[0], 'pt-BR'));
 }
 
 export function somarMeses(mes, n) {

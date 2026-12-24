@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from robo import brasil, estados, nacional
+from robo import brasil, estados, municipios, nacional
 from robo.atualizar import DownloadCortado, EnderecoRecusado, RodadaRecusada, _exigir_base
 from robo.gerar import SaidaProibida, conferir_saida
 from testes.planilha_falsa import planilha
@@ -60,10 +60,10 @@ class Nacional(unittest.TestCase):
         soma = base_nacional()
         for uf in nacional.FROTA['veiculos']:  # dezembro recem-aberto: cada estado mandou so um pouco
             soma[uf, 'roubo', '2026-12'], soma[uf, 'furto', '2026-12'] = 4, 14
-        self.assertEqual(nacional.montar(soma, HOJE)['mes_final'], '2026-11')
+        self.assertEqual(nacional.montar(soma, datetime.date(2027, 1, 4))['mes_final'], '2026-11')
         for uf in nacional.FROTA['veiculos']:  # 70% de um mes normal: passa em cada estado, nao passa no pais
             soma[uf, 'roubo', '2026-12'], soma[uf, 'furto', '2026-12'] = 7, 21
-        self.assertEqual(nacional.montar(soma, HOJE)['mes_final'], '2026-11')
+        self.assertEqual(nacional.montar(soma, datetime.date(2027, 1, 4))['mes_final'], '2026-11')
 
     def test_mes_fora_do_padrao_vira_aviso_e_sai_do_ranking(self):
         soma = base_nacional()
@@ -155,7 +155,7 @@ class Pacote(unittest.TestCase):
         muitos = [caso(n=200)]
         p = estados.montar('BA', [*muitos, caso(cidade=None)], HOJE)
         self.assertEqual([(c, x) for c, x in zip(p['motos']['cidade'], p['motos']['x']) if x is None], [(p['motos']['cidades'].index('Sem município'), None)])
-        with self.assertRaisesRegex(estados.MunicipioDesconhecido, '3 de 203'):
+        with self.assertRaisesRegex(municipios.MunicipioDesconhecido, '3 de 203'):
             estados.montar('BA', [*muitos, caso(cidade='999999', n=3)], HOJE)
 
     def test_sem_doze_meses_anteriores_nao_compara(self):
@@ -169,11 +169,13 @@ class Pacote(unittest.TestCase):
 
     def test_mes_comecado_nao_fecha_a_janela(self):
         casos = [caso(mes=f'{a}-{m:02d}', n=400 if a < 2025 else 100) for a in range(2022, 2027) for m in range(1, 13) if (a, m) < (2026, 12)]  # o passado cheio nao conta
-        self.assertEqual(estados.montar('BA', [*casos, caso(mes='2026-12', n=60)], HOJE)['resumo']['mes_final'], '2026-11')
-        self.assertEqual(estados.montar('BA', [*casos, caso(mes='2026-12', n=80)], HOJE)['resumo']['mes_final'], '2026-12')
+        self.assertEqual(estados.montar('BA', [*casos, caso(mes='2026-12', n=60)], datetime.date(2027, 1, 4))['resumo']['mes_final'], '2026-11')
+        cheio = [*casos, caso(mes='2026-12', n=80)]
+        self.assertEqual(estados.montar('BA', cheio, HOJE)['resumo']['mes_final'], '2026-11')  # em 24 de dezembro o mes ainda nao acabou
+        self.assertEqual(estados.montar('BA', cheio, datetime.date(2027, 1, 4))['resumo']['mes_final'], '2026-12')
 
     def test_analise_pesa_as_motos_da_linha(self):
-        p = estados.montar('BA', [caso(mes=f'2025-{m:02d}', n=6) for m in range(1, 13)] + [caso(mes=f'2026-{m:02d}', n=5) for m in range(1, 13)], HOJE)
+        p = estados.montar('BA', [caso(mes=f'2025-{m:02d}', n=6) for m in range(1, 13)] + [caso(mes=f'2026-{m:02d}', n=5) for m in range(1, 13)], datetime.date(2027, 1, 4))
         self.assertIn('teve 60 motos de todas as cilindradas roubadas ou furtadas. Nos 12 meses anteriores foram 72 (caiu 17%).', p['resumo']['texto'][0])
         self.assertIn('Cidade que mais caiu: Salvador, de 72 para 60 (caiu 17%).', p['resumo']['texto'][2])
 
@@ -234,7 +236,7 @@ class Travas(unittest.TestCase):
         lidos = []
         with mock.patch.object(Path, 'read_bytes', autospec=True, side_effect=lambda p: lidos.append(p.name) or b''):
             brasil._tratamento()
-        self.assertLessEqual({'brasil.py', 'estados.py', 'nacional.py', 'gerar.py', 'motos.py', 'planilha.py', 'lugares.json', 'frota.json'}, set(lidos))
+        self.assertLessEqual({'brasil.py', 'estados.py', 'nacional.py', 'gerar.py', 'motos.py', 'planilha.py', 'municipios.py', 'lugares.json', 'frota.json', 'frota-municipios.json'}, set(lidos))
 
     base = {'total': 1000, 'ate': '2026-10', 'sem': 10}
 
@@ -283,7 +285,22 @@ class Rodada(unittest.TestCase):
         self.assertRegex(saida, 'ES: FALHOU')
         self.assertEqual(json.loads(self.ler('site/dados/fontes.json')), {'BA': '2026-12-24'})
         self.assertEqual(json.loads(self.ler('site/dados/BA.json'))['resumo']['totais'], {'2026': 100})
+        self.assertEqual(json.loads(self.ler('site/dados/BA.json')).keys(), {'motos', 'resumo'})
+        self.assertEqual(json.loads(self.ler('site/dados/mun-BA.json'))['base'], 100)
         self.assertFalse((self.raiz / 'site/dados/ES.json').exists())
+
+    def test_fonte_so_por_municipio_tem_a_mesma_trava(self):
+        def rio(versao, n):
+            class F:
+                versao = lambda self, hoje: versao_
+                montar = lambda self, hoje, pasta, cache: {'municipios': municipios.montar('RJ', {('330330', 'roubo', mes): n for mes in MESES}, hoje)}
+            versao_ = versao
+            return F
+        self.assertEqual(self.rodar(RJ=rio('1', 100))[0], 0)
+        self.assertFalse((self.raiz / 'site/dados/RJ.json').exists())
+        codigo, saida = self.rodar(RJ=rio('2', 50))
+        self.assertEqual((codigo, json.loads(self.ler('site/dados/mun-RJ.json'))['base']), (1, 3500))
+        self.assertRegex(saida, 'de 3500 para 1750')
 
     def test_sem_novidade_nao_baixa(self):
         F = fonte('1')

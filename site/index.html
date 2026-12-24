@@ -9,11 +9,11 @@
 <meta name="theme-color" content="#050505">
 <meta name="color-scheme" content="dark">
 <title>Mapa de roubo e furto de motos no Brasil</title>
-<meta name="description" content="Roubo e furto nos 27 estados e, onde o estado publica, só das motos, por cidade, modelo e cilindrada.">
+<meta name="description" content="Roubo e furto nos 27 estados, por município em dez deles e, onde o estado publica, só das motos, por modelo e cilindrada.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:title" content="Mapa de roubo e furto no Brasil">
-<meta property="og:description" content="Os 27 estados e, em seis deles, só as motos: por cidade e, onde o estado informa, por modelo e cilindrada.">
+<meta property="og:description" content="Os 27 estados, dez deles por município. Em seis, só as motos e, onde o estado informa, por modelo e cilindrada.">
 <meta property="og:url" content="https://fleandro1234-netizen.github.io/mapa-motos/">
 <meta property="og:image" content="https://fleandro1234-netizen.github.io/mapa-motos/previa.jpg">
 <meta property="og:image:width" content="1200">
@@ -55,6 +55,12 @@
   <button type="reset">Limpar</button>
 </form>
 
+<form id="procura" aria-label="Procurar município" hidden>
+  <label>Município<input type="search" id="busca" list="nomes" placeholder="Escreva o nome" autocomplete="off"></label>
+  <datalist id="nomes"></datalist>
+  <button type="submit">Ver no mapa</button>
+</form>
+
 <p id="aviso" role="status" hidden></p>
 
 <main>
@@ -69,6 +75,7 @@
     <div id="mapa"></div>
     <div id="botoes">
       <button id="ver3d" type="button" aria-pressed="false" disabled>Ver em 3D</button>
+      <button id="trocar" type="button">Por município</button>
       <button id="voltar" type="button" hidden>Voltar ao Brasil</button>
     </div>
     <div id="legenda">
@@ -90,7 +97,7 @@
 
   <section id="bloco-tabela" aria-labelledby="t-tabela">
     <h2 id="t-tabela">Áreas do mapa em números</h2>
-    <p id="tabela-texto" class="suave"></p>
+    <p id="tabela-texto" class="suave" aria-live="polite"></p>
     <table>
       <thead><tr><th scope="col" id="t-coluna">Área</th><th scope="col">Roubos</th><th scope="col">Furtos</th><th scope="col">Total</th></tr></thead>
       <tbody id="areas"></tbody>
@@ -101,8 +108,8 @@
 
 <footer>
   <p id="rodape"></p>
-  <p>Nas motos, contagem de 1 a 4 aparece como "menos de 5". Quando só roubo ou só furto é tão pequeno, os dois aparecem como "oculto". A cilindrada é lida no nome do modelo.</p>
-  <p>Brasil: base nacional do Ministério da Justiça e Segurança Pública (Sinesp VDE) e frota por município da Senatran. São Paulo: boletins da SSP-SP, com o local arredondado para um quadrado de cerca de 1 km. Bahia: painel de veículos da SSP-BA. Espírito Santo: dados.es.gov.br. Minas Gerais: Observatório de Segurança Pública. Mato Grosso: geoportal da SESP-MT. Roraima: Polícia Civil. As contas e as leituras são desta página, não dos órgãos.</p>
+  <p>Nas motos e na vista por município, contagem de 1 a 4 aparece como "menos de 5". Quando só roubo ou só furto é tão pequeno, os dois aparecem como "oculto". A cilindrada é lida no nome do modelo.</p>
+  <p>Brasil: base nacional do Ministério da Justiça e Segurança Pública (Sinesp VDE) e frota por município da Senatran. São Paulo: boletins da SSP-SP, com o local arredondado para um quadrado de cerca de 1 km. Bahia: painel de veículos da SSP-BA. Espírito Santo: dados.es.gov.br. Minas Gerais: Observatório de Segurança Pública. Mato Grosso: geoportal da SESP-MT. Roraima: Polícia Civil. Por município, veículos em geral: ISP-RJ (ispdados.rj.gov.br), dados.rs.gov.br, dados.ms.gov.br (SEJUSP-MS, licença CC BY) e painel da SEJUSP-AC. As contas e as leituras são desta página, não dos órgãos.</p>
   <p>Mapa: MapLibre, OpenFreeMap, OpenMapTiles e OpenStreetMap. Contornos e centro dos municípios: IBGE. Projetos abertos que serviram de base: trajeto-seguro-sp (JH-2002) e mapa-roubo-veiculos-sp (moraesvictor), licença MIT.</p>
 </footer>
 <script type="module" src="app.js"></script>

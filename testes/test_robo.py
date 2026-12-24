@@ -193,7 +193,7 @@ class Rodada(unittest.TestCase):
 
     def test_primeira_rodada_grava_tudo(self):
         self.assertEqual(self.rodar(), 0)
-        self.assertEqual(sorted(self.foto()), ['robo/controle.json', 'site/dados/motos.json', 'site/dados/resumo.json', 'site/dados/verificacao.json'])
+        self.assertEqual(sorted(self.foto()), ['robo/controle.json', 'site/dados/motos.json', 'site/dados/mun-SP.json', 'site/dados/resumo.json', 'site/dados/verificacao.json'])
         self.assertEqual(len(json.loads(self.foto()['site/dados/motos.json'])['mes']), 90)
 
     def test_sem_mudanca_nao_baixa_e_so_troca_a_data(self):

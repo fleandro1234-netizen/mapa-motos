@@ -17,6 +17,7 @@ from robo.atraso import atrasadas
 from robo.biblioteca import falhas, versao
 from robo.brasil import A_MAO, FONTES, automaticas
 from robo.motos import dado_pessoal
+from robo.municipios import LUGARES, NOMES
 
 RAIZ = Path(__file__).resolve().parent.parent
 SITE = RAIZ / 'site'
@@ -27,7 +28,7 @@ BIBLIOTECA = {
     'maplibre-gl.css': 'qQeYoZUwF3kOWQ9+G9Nf8QOopCY5cstHKQt4rfhvjCA=',
 }
 PUBLICO = {'index.html', 'estilo.css', 'app.js', 'mapa.js', 'filtros.js', 'icone.svg', 'previa.jpg', 'estados.json', 'dados/motos.json', 'dados/resumo.json', 'dados/verificacao.json',
-           'dados/brasil.json', 'dados/fontes.json', 'dados/BA.json', 'dados/ES.json', 'dados/MG.json', 'dados/MT.json', 'dados/RR.json', 'mapa/LICENSE.txt', 'marca/logo-box1200.webp', 'marca/archivo.woff2', 'marca/OFL.txt'} | {f'mapa/{n}' for n in BIBLIOTECA}
+           'dados/brasil.json', 'dados/fontes.json', 'dados/BA.json', 'dados/ES.json', 'dados/MG.json', 'dados/MT.json', 'dados/RR.json', 'mapa/LICENSE.txt', 'marca/logo-box1200.webp', 'marca/archivo.woff2', 'marca/OFL.txt', 'municipios.js'} | {f'mapa/{n}' for n in BIBLIOTECA} | {f'{pasta}{uf}.json' for pasta in ('contornos/', 'dados/mun-') for uf in LUGARES}
 
 
 class Pagina(unittest.TestCase):
@@ -55,7 +56,7 @@ class Pagina(unittest.TestCase):
         self.assertNotRegex(html, r'<style|\sstyle=|\son\w+=|javascript:')
         self.assertEqual(re.findall(r'<script[^>]*>([^<]*)</script>', html), [''])
         self.assertNotRegex(html, r'(src|href)="(https?:)?//')
-        for nome in ('app.js', 'mapa.js', 'filtros.js'):
+        for nome in ('app.js', 'mapa.js', 'filtros.js', 'municipios.js'):
             self.assertNotRegex((SITE / nome).read_text(encoding='utf-8'), r'innerHTML|outerHTML|insertAdjacentHTML|setHTML|document\.write|\beval\(|new Function')
 
 
@@ -137,6 +138,18 @@ class Robo(unittest.TestCase):
         self.assertEqual(automaticas().keys(), FONTES.keys() - A_MAO)
         na_pagina = re.search(r"const A_MAO = \[(.*?)\]", (SITE / 'app.js').read_text(encoding='utf-8'))[1]
         self.assertEqual(set(re.findall(r'\w+', na_pagina)), A_MAO)
+
+    def test_toda_fonte_do_robo_pode_ser_liberada_a_mao(self):
+        opcoes = re.search(r"options: \[(.*?)\]", self.texto)[1]
+        self.assertEqual(set(re.findall(r'\w+', opcoes)), {'nenhuma', *automaticas()})
+
+    def test_arquivo_por_municipio_so_tem_o_combinado(self):
+        for uf in LUGARES:
+            p = json.loads((SITE / f'dados/mun-{uf}.json').read_text(encoding='utf-8'))
+            self.assertEqual(p.keys(), {'uf', 'unidade', 'gerado_em', 'inicio', 'mes_final', 'frota_em', 'base', 'sem_municipio', 'cidades', 'texto'}, uf)
+            self.assertEqual({c[0]: c[1] for c in p['cidades']}, {c: nome for c, (nome, _, _) in LUGARES[uf].items()}, uf)
+            self.assertTrue(all(len(c) == 7 and all(v is None or isinstance(v, int) for v in c[2:]) for c in p['cidades']), uf)
+            self.assertEqual(sum('municípios' in t for t in p['texto']) > 0, uf in NOMES)
 
     def test_versao_da_biblioteca(self):
         self.assertEqual(versao(), '6.21.0')

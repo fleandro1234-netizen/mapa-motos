@@ -29,9 +29,13 @@ p { margin: 0; }
 
 #filtros { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: end; margin: 18px 0 14px; }
 #filtros > label { display: grid; gap: 3px; font-size: .8125rem; color: var(--suave); }
-select, button { font: inherit; font-size: 1rem; color: var(--tinta); background: var(--campo); border: 1px solid var(--borda); border-radius: 10px; min-height: 44px; padding: 0 12px; }
+#procura { display: flex; gap: 10px 12px; align-items: end; margin: 18px 0 14px; max-width: 560px; }
+#procura label { flex: 1; display: grid; gap: 3px; font-size: .8125rem; color: var(--suave); }
+#procura[hidden] { display: none; }
+select, button, input[type=search] { font: inherit; font-size: 1rem; color: var(--tinta); background: var(--campo); border: 1px solid var(--borda); border-radius: 10px; min-height: 44px; padding: 0 12px; }
 #filtros > label { flex: 1 1 150px; }
-select { width: 100%; text-overflow: ellipsis; }
+select, input[type=search] { width: 100%; text-overflow: ellipsis; }
+input[type=search]::placeholder { color: #9a9a9a; }
 select:disabled, button:disabled { color: #8a8a8a; background: var(--papel); border-color: var(--linha); }
 button { cursor: pointer; font-weight: 600; }
 button:hover:not(:disabled) { border-color: var(--ouro); color: var(--ouro); }

@@ -38,7 +38,7 @@ def montar(soma, hoje):
         raise BaseIncompleta(f'estados a mais ou a menos na base nacional: {", ".join(sorted(estranhas))}')
     sem_informar = lambda mes: sum(not soma[uf, 'roubo', mes] + soma[uf, 'furto', mes] for uf in ufs)
     cheios = [mes for mes in sorted({k[2] for k in soma}) if sem_informar(mes) <= PODEM_FALTAR]
-    fim = ultimo_mes_cheio({mes: sum(soma[uf, t, mes] for uf in ufs for t in ('roubo', 'furto')) for mes in cheios}, MES_CHEIO) if cheios else ''
+    fim = ultimo_mes_cheio({mes: sum(soma[uf, t, mes] for uf in ufs for t in ('roubo', 'furto')) for mes in cheios}, MES_CHEIO, hoje) if cheios else ''
     esperados = [_somar_meses(fim, -i) for i in range(24)] if fim else ['?']
     faltam = sorted(set(esperados) - set(cheios))
     if faltam:

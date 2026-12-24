@@ -15,7 +15,7 @@ on:
       aceitar_fonte:
         description: "Outra fonte com a variação já conferida (BR é a base nacional)"
         type: choice
-        options: ['nenhuma', 'BR', 'BA', 'ES', 'MG', 'RR']
+        options: ['nenhuma', 'BR', 'BA', 'ES', 'MG', 'RR', 'RJ', 'RS', 'MS', 'AC']
         default: 'nenhuma'
 
 permissions: {}

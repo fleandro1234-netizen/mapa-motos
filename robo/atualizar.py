@@ -25,6 +25,7 @@ import urllib.request
 import zoneinfo
 from pathlib import Path
 
+from robo import municipios
 from robo.gerar import conferir_saida, montar, ultimo_mes_completo
 from robo.motos import extrair, sem_repetir
 from robo.planilha import ler
@@ -146,7 +147,7 @@ def medir(motos, ano, hoje):
     do_ano = [d for d in datas if d.year == ano]
     return {'motos': len(motos), 'grandes': sum(bool(m.cc and m.cc > 300) for m in motos), 'com_local': sum(m.lat is not None for m in motos),
             'com_data': len(datas), 'mes_local': _pior_mes(motos, hoje, lambda m: m.lat is not None), 'mes_leitura': _pior_mes(motos, hoje, lambda m: m.cc is not None),
-            'ate': ultimo_mes_completo(do_ano) if do_ano else ''}
+            'ate': ultimo_mes_completo(do_ano, hoje) if do_ano else ''}
 
 
 def conferir(novo, anterior, aceitar=False):
@@ -182,7 +183,7 @@ def conferir(novo, anterior, aceitar=False):
 def _versao_do_tratamento():
     """Muda quando a leitura, a tabela de cilindrada ou a lista de cidades muda: ai o dado e refeito mesmo sem planilha nova."""
     pasta = Path(__file__).parent
-    return hashlib.sha256(b''.join((pasta / n).read_bytes() for n in ('planilha.py', 'motos.py', 'gerar.py', 'cidades.json'))).hexdigest()[:16]
+    return hashlib.sha256(b''.join((pasta / n).read_bytes() for n in ('planilha.py', 'motos.py', 'gerar.py', 'municipios.py', 'cidades.json', 'lugares.json', 'frota-municipios.json'))).hexdigest()[:16]
 
 
 def _tratar(caminho):
@@ -247,11 +248,13 @@ def _atualizar(raiz, hoje, base, indice, cache, aceitar, processos):
         raise RodadaRecusada('; '.join(motivos))
     pacote = montar(por_ano, hoje)
     conferir_saida(pacote)
+    por_municipio = municipios.montar('SP', municipios.contar_motos(por_ano), hoje, f'{min(por_ano)}-01', 'motos', pacote['resumo']['mes_final'])
     for aviso in pacote['avisos']:
         print('AVISO:', aviso)
     _gravar(raiz, {
         'site/dados/motos.json': _json(pacote['motos'], separators=(',', ':')),
         'site/dados/resumo.json': _json(pacote['resumo'], indent=1),
+        'site/dados/mun-SP.json': _json(por_municipio, separators=(',', ':')),
         **verificacao,
         'robo/controle.json': _json(novo, indent=1),
     })
