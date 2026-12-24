@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from robo import brasil, estados, nacional
-from robo.atualizar import EnderecoRecusado, RodadaRecusada, _exigir_base
+from robo.atualizar import DownloadCortado, EnderecoRecusado, RodadaRecusada, _exigir_base
 from robo.gerar import SaidaProibida, conferir_saida
 from testes.planilha_falsa import planilha
 
@@ -212,6 +212,21 @@ class Fontes(unittest.TestCase):
         for uf, f in brasil.FONTES.items():
             for url in (f().enderecos(HOJE) if uf in ('BR', 'ES', 'RR') else {}).values():
                 _exigir_base(url, f.base)
+
+
+class Resposta(io.BytesIO):
+    headers = {'Content-Type': 'text/html; charset=utf-8'}
+
+
+class Pedido(unittest.TestCase):
+    def test_pagina_no_lugar_do_dado_e_tentada_de_novo_e_explicada(self):
+        pagina = b'<html><title>Acesso\n negado</title>' + b'x' * 500
+        with mock.patch.object(brasil, '_abrir', side_effect=lambda *a: Resposta(pagina)) as abrir, mock.patch('robo.atualizar.ESPERAS', (0, 0)), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(DownloadCortado, r'text/html.*"Acesso negado"$'):
+                brasil._pedir('https://exemplo.invalid/', 'https://exemplo.invalid/')
+        self.assertEqual(abrir.call_count, 3)
+        with mock.patch.object(brasil, '_abrir', side_effect=lambda *a: Resposta(b'{"a": 1}')):
+            self.assertEqual(brasil._pedir('https://exemplo.invalid/', 'https://exemplo.invalid/'), {'a': 1})
 
 
 class Travas(unittest.TestCase):

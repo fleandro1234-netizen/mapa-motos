@@ -11,6 +11,7 @@ import collections
 import datetime
 import hashlib
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -32,7 +33,13 @@ RECUO_DA_LEITURA = 5  # pontos a mais de motos sem cilindrada lida, em relacao a
 @_insistir
 def _pedir(url, base, dados=None, cabecalhos=()):
     with _abrir(url, base, 'POST' if dados else 'GET', dados, cabecalhos) as r:
-        return json.loads(r.read())
+        corpo = r.read()
+        try:
+            return json.loads(corpo)
+        except ValueError as erro:
+            titulo = re.search(rb'<title>(.{,200}?)</title>', corpo, re.S | re.I)
+            nome = ' '.join(titulo[1].decode('utf-8', 'replace').split())[:80] if titulo else 'sem título'
+            raise DownloadCortado(f'no lugar do dado veio {r.headers["Content-Type"]}, "{nome}"') from erro
 
 
 @_insistir

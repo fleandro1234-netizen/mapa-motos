@@ -1,17 +1,21 @@
 """O que vai ao ar: biblioteca conferida, cabecalhos de seguranca, nada embutido na pagina, robo com permissao minima."""
 import base64
+import datetime
 import functools
 import hashlib
 import http.server
 import json
 import re
+import tempfile
 import threading
 import unittest
 import urllib.request
 from pathlib import Path
 
 import servir
+from robo.atraso import atrasadas
 from robo.biblioteca import falhas, versao
+from robo.brasil import FONTES
 from robo.motos import dado_pessoal
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -93,19 +97,38 @@ class Robo(unittest.TestCase):
         trabalhos = dict(zip(*[iter(re.split(r'(?m)^  (\w+):\n', self.texto.split('\njobs:\n')[1])[1:])] * 2))
         escreve = {nome: re.findall(r'(?m)^      (\w[\w-]*): write$', corpo) for nome, corpo in trabalhos.items()}
         self.assertEqual(escreve, {'atualizar': ['contents'], 'publicar': ['pages', 'id-token'], 'avisar': []})
-        self.assertEqual(self.texto.count('timeout-minutes:'), len(trabalhos))
+        minutos = lambda recuo: [int(n) for n in re.findall(rf'(?m)^ {{{recuo}}}timeout-minutes: (\d+)', self.texto)]
+        self.assertEqual(len(minutos(4)), len(trabalhos))
+        self.assertEqual(len(minutos(8)), 2)  # uma fonte travada nao gasta o tempo da outra, nem o de publicar
+        self.assertLess(sum(minutos(8)) + 5, minutos(4)[0])
         self.assertIn('cancel-in-progress: false', self.texto)
         self.assertNotIn('secrets.', self.texto)
         self.assertNotRegex(self.texto, r'pull_request|run:[^\n]*\$\{\{')
 
     def test_ordem_dos_passos(self):
         ordem = ['unittest discover', 'robo.atualizar', 'robo.brasil', 'python3 -m unittest testes.test_publicacao', 'git add site/dados robo/controle.json robo/controle-brasil.json', 'git -c user.name', 'git push', 'upload-pages-artifact@',
-                 'deploy-pages@', 'robo.biblioteca', 'test "$FALHOU" = nao']
+                 'deploy-pages@', 'robo.biblioteca', 'robo.atraso']
         self.assertEqual(sorted(ordem, key=self.texto.index), ordem)
 
     def test_fonte_fora_do_ar_nao_tira_o_mapa_do_ar_mas_avisa(self):
         self.assertEqual(self.texto.count('continue-on-error: true'), 2)
-        self.assertIn('if [ "$SP$BRASIL" = successsuccess ]', self.texto)
+        self.assertIn("cron: '17 9 * * 1-5'", self.texto)
+        self.assertRegex(self.texto.split('  avisar:')[1], r'ref: main\b')  # o commit do robo, e nao o que disparou a rodada
+
+    def test_so_avisa_de_fonte_parada_ha_dias(self):
+        with tempfile.TemporaryDirectory() as d:
+            dados = Path(d, 'site/dados')
+            dados.mkdir(parents=True)
+            datas = {uf: '2026-12-14' for uf in FONTES}
+            grava = lambda sp, fontes: (dados.joinpath('verificacao.json').write_text(json.dumps({'verificado_em': sp})), dados.joinpath('fontes.json').write_text(json.dumps(fontes)))
+            hoje = datetime.date(2026, 12, 24)
+            grava('2026-12-14', datas)
+            self.assertEqual(atrasadas(d, hoje), {})
+            grava('2026-12-13', {**datas, 'BA': '2026-11-01'})
+            self.assertEqual(atrasadas(d, hoje), {'SP': '2026-12-13', 'BA': '2026-11-01'})
+            del datas['RR']
+            grava('2026-12-24', datas)
+            self.assertEqual(atrasadas(d, hoje), {'RR': 'nunca'})
 
     def test_versao_da_biblioteca(self):
         self.assertEqual(versao(), '6.21.0')

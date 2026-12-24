@@ -2,7 +2,7 @@ name: Atualizar e publicar o mapa
 
 on:
   schedule:
-    - cron: '17 9 * * 1' # segunda-feira, 9h17
+    - cron: '17 9 * * 1-5' # dia util, 9h17: a fonte que nao responde num dia costuma responder no outro
       timezone: America/Sao_Paulo
   push:
     branches: [main]
@@ -27,11 +27,9 @@ concurrency:
 jobs:
   atualizar:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: write
-    outputs:
-      falhou: ${{ steps.resumo.outputs.falhou }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Testes, antes de baixar qualquer coisa
@@ -39,14 +37,14 @@ jobs:
           python3 -m unittest discover -s testes -t .
           node --test testes/*.test.js
       - name: Verificar a SSP-SP e atualizar São Paulo
-        id: sp
         continue-on-error: true
+        timeout-minutes: 10 # fonte travada nao pode gastar o tempo das outras
         env:
           ACEITAR: ${{ inputs.aceitar_variacao && '--aceitar-variacao' || '' }}
         run: python3 -m robo.atualizar $ACEITAR
       - name: Verificar a base nacional e os outros estados
-        id: brasil
         continue-on-error: true
+        timeout-minutes: 12
         env:
           ACEITAR: ${{ inputs.aceitar_fonte }}
         run: python3 -m robo.brasil --aceitar "${ACEITAR:-nenhuma}"
@@ -64,12 +62,6 @@ jobs:
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site
-      - name: Guardar se alguma fonte falhou
-        id: resumo
-        env:
-          SP: ${{ steps.sp.outcome }}
-          BRASIL: ${{ steps.brasil.outcome }}
-        run: if [ "$SP$BRASIL" = successsuccess ]; then echo falhou=nao; else echo falhou=sim; fi >> "$GITHUB_OUTPUT"
 
   publicar:
     needs: atualizar
@@ -85,7 +77,7 @@ jobs:
       - id: pages
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
-  # fonte que falha nao tira o mapa do ar: ela fica com o dado da semana passada, e a rodada termina vermelha para alguem olhar
+  # fonte que falha nao tira o mapa do ar: ela fica com o dado que tinha. A rodada so termina vermelha se alguma passar dias sem ser conferida
   avisar:
     needs: [atualizar, publicar]
     runs-on: ubuntu-24.04
@@ -94,9 +86,9 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main # com o que o robo acabou de gravar
       - name: Biblioteca do mapa sem falha conhecida
         run: python3 -m robo.biblioteca
-      - name: Alguma fonte falhou?
-        env:
-          FALHOU: ${{ needs.atualizar.outputs.falhou }}
-        run: test "$FALHOU" = nao
+      - name: Alguma fonte parada ha dias?
+        run: python3 -m robo.atraso
