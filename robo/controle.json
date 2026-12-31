@@ -22,15 +22,15 @@
    "ate": "2025-12"
   },
   "2026": {
-   "versao": "\"1dd7da8b83d9147\"",
-   "motos": 25141,
-   "grandes": 2980,
-   "com_local": 21110,
-   "com_data": 25141,
+   "versao": "\"1dd9339d334a750\"",
+   "motos": 28412,
+   "grandes": 3529,
+   "com_local": 24118,
+   "com_data": 28412,
    "mes_local": 69,
    "mes_leitura": 97,
-   "ate": "2026-10"
+   "ate": "2026-11"
   }
  },
- "sem_leitura": 2221
+ "sem_leitura": 2268
 }
